@@ -144,7 +144,7 @@ export default function ObserverPage() {
         <Card className="gap-3 p-5">
           <h2 className="text-base font-semibold">Latest demo observations</h2>
           {observations.data.length ? (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring" tabIndex={0} role="region" aria-label="Latest demo observations">
               <table className="w-full min-w-[700px] text-left text-sm">
                 <thead className="text-muted-foreground">
                   <tr><th className="p-2">External ID</th><th className="p-2">Demo provider</th><th className="p-2">Source</th><th className="p-2">Status</th><th className="p-2">Reported amount</th><th className="p-2">Occurred</th></tr>

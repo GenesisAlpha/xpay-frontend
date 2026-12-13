@@ -37,7 +37,7 @@ export default function AdminRevenuePage() {
             <BarTrend data={metrics} dataKey={[{ key: "count", color: "var(--chart-1)", name: "Pagamentos" }]} xKey="currency" formatter={formatNumber} />
           </Card>
           <Card className="gap-0 py-0">
-            <Table>
+            <Table scrollLabel="Volume e taxas por moeda">
               <TableHeader>
                 <TableRow><TableHead>Moeda</TableHead><TableHead className="text-right">Pagamentos</TableHead><TableHead className="text-right">Volume</TableHead><TableHead className="text-right">Taxas registradas</TableHead></TableRow>
               </TableHeader>

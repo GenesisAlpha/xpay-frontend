@@ -7,3 +7,5 @@ A landing inclui uma DEMO isolada com métricas sintéticas. O Command Center au
 - [Sistema de design](docs/DESIGN-SYSTEM.md)
 - [Identidade](docs/design/BRAND-GUIDELINES.md) e [movimento](docs/design/MOTION-SYSTEM.md)
 - [Ensaios no navegador](tests/browser/README.md)
+
+O [catálogo de componentes](docs/design/COMPONENT-CATALOG.md) descreve estados, temas e acessibilidade. O [QA visual](docs/design/VISUAL-QA.md) preserva as capturas da implementação e da referência anterior.

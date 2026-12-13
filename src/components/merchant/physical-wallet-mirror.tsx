@@ -160,7 +160,7 @@ export function PhysicalWalletMirror() {
             Contas físicas de settlement e saldos bloqueados são separados das wallets contabilísticas e mantidos por moeda.
           </p>
         </div>
-        <span className="hidden rounded-full border border-cyan-500/20 bg-cyan-500/[0.06] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-300 sm:inline-flex">
+        <span className="hidden rounded-full border border-cyan-500/20 bg-cyan-500/[0.06] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-800 sm:inline-flex dark:text-cyan-300">
           Treasury · read-only
         </span>
       </div>

@@ -51,7 +51,7 @@ export default function AdminTreasuryPage() {
               {currencies.map((code) => <option key={code} value={code}>{code}</option>)}
             </select>
           </div>
-          <Table>
+          <Table scrollLabel="Saldos da tesouraria por moeda">
             <TableHeader>
               <TableRow>
                 <TableHead>Carteira</TableHead><TableHead>Moeda</TableHead>
