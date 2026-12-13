@@ -1,227 +1,228 @@
 "use client";
 
-import * as React from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, Send, X, Loader2, Bot, User as UserIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Send } from "lucide-react";
 
-interface Message {
-  id: string;
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { API_BASE_URL } from "@/config/api";
+import { CONTACTS } from "@/config/contacts";
+import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+const guideTopics = {
+  onboarding: {
+    en: ["Getting started", "Set up a test Store and use a test API key to validate checkout and webhook delivery before requesting live access."],
+    pt: ["Primeiros passos", "Configure uma Store de teste e use uma API key de teste para validar o checkout e a entrega de webhooks antes de solicitar acesso à operação real."],
+    href: "/doc",
+  },
+  integration: {
+    en: ["API integration", "Use a Store-scoped key on your server. Verify webhook signatures and use idempotency keys on payment requests."],
+    pt: ["Integração por API", "Use uma chave vinculada à Store no seu servidor. Verifique a assinatura dos webhooks e use chaves de idempotência nas solicitações de pagamento."],
+    href: "/doc",
+  },
+  payments: {
+    en: ["Checkout and payments", "Check the transaction in your dashboard or through the merchant webhook. A checkout redirect alone cannot confirm payment."],
+    pt: ["Checkout e pagamentos", "Verifique a transação no painel ou no webhook do merchant. O redirecionamento do checkout, por si só, não confirma o pagamento."],
+    href: "/doc/checkout",
+  },
+  operations: {
+    en: ["Operations and settlements", "Check the transaction, settlement and wallet records separately. If they disagree, raise the issue with support through a secure channel."],
+    pt: ["Operações e liquidações", "Confira separadamente os registros de transação, liquidação e carteira. Em caso de divergência, contate o suporte por um canal seguro."],
+    href: CONTACTS.email.url,
+  },
+} as const;
+
+export type XpIATopic = keyof typeof guideTopics;
+
+type Message = {
   role: "user" | "assistant";
   content: string;
-  timestamp: number;
+};
+
+const MAX_MESSAGE_LENGTH = 4000;
+const MAX_HISTORY_CHARACTERS = 16000;
+const MAX_HISTORY_MESSAGES = 20;
+
+function recentConversation(messages: Message[]) {
+  const recent: Message[] = [];
+  let remaining = MAX_HISTORY_CHARACTERS;
+
+  for (const message of messages.slice(-MAX_HISTORY_MESSAGES).reverse()) {
+    if (message.content.length > MAX_MESSAGE_LENGTH || message.content.length > remaining) break;
+    recent.unshift(message);
+    remaining -= message.content.length;
+  }
+
+  return recent;
 }
 
-interface XpIAChatProps {
-  open: boolean;
-  onClose: () => void;
-}
-
-export function XpIAChat({ open, onClose }: XpIAChatProps) {
-  const [messages, setMessages] = React.useState<Message[]>([
-    {
-      id: "welcome",
-      role: "assistant",
-      content: "Olá! Sou a XpIA, a assistente IA da XPay Expert. Posso ajudar com pagamentos, FX, onboarding, integração API e muito mais. Como posso ajudar?",
-      timestamp: Date.now(),
-    },
-  ]);
-  const [input, setInput] = React.useState("");
-  const [loading, setLoading] = React.useState(false);
-  const scrollRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages, loading]);
-
-  const sendMessage = async () => {
-    if (!input.trim() || loading) return;
-    const userMsg: Message = {
-      id: `u-${Date.now()}`,
-      role: "user",
-      content: input.trim(),
-      timestamp: Date.now(),
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput("");
-    setLoading(true);
-
-    try {
-      // POST /api/v1/ai/chat — see API_SPECIFICATION.md for endpoint details
-      const res = await fetch("/api/xpia", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: [...messages, userMsg].map((m) => ({
-            role: m.role,
-            content: m.content,
-          })),
-        }),
-      });
-
-      if (!res.ok) throw new Error("Chat request failed");
-
-      const data = await res.json();
-      const assistantMsg: Message = {
-        id: `a-${Date.now()}`,
-        role: "assistant",
-        content: data.response || data.data?.response || "Desculpe, não consegui processar a resposta. Tente novamente.",
-        timestamp: Date.now(),
-      };
-      setMessages((prev) => [...prev, assistantMsg]);
-    } catch {
-      // Fallback: show a helpful message if the AI endpoint isn't available yet
-      const fallbackMsg: Message = {
-        id: `a-${Date.now()}`,
-        role: "assistant",
-        content: "Estou temporariamente indisponível para chat em tempo real. Para urgências, contacte-nos via Telegram (@XPay_Digital), WhatsApp (+55 62 99288-7416) ou email (contact@xpay.expert).",
-        timestamp: Date.now(),
-      };
-      setMessages((prev) => [...prev, fallbackMsg]);
-      toast.info("XpIA offline — use os canais de contacto alternativos");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
-  };
+export function XpIAChat({ trigger, topic = "onboarding" }: { trigger: ReactElement; topic?: XpIATopic }) {
+  const [open, setOpen] = useState(false);
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-          onClick={onClose}
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="relative flex h-[600px] max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl backdrop-blur-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Glow background */}
-            <div className="pointer-events-none absolute -right-20 -top-20 h-60 w-60 rounded-full bg-primary/15 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-emerald-500/10 blur-3xl" />
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        {open && <XpIAPanel topic={topic} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-            {/* Header */}
-            <div className="relative z-10 flex items-center justify-between border-b border-border/60 px-5 py-4">
-              <div className="flex items-center gap-3">
-                <div className="relative grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/60 shadow-lg shadow-primary/30">
-                  <Sparkles className="h-5 w-5 text-white" />
-                  <div className="absolute inset-0 animate-ping rounded-xl bg-primary/20" style={{ animationDuration: "3s" }} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold">XpIA</h3>
-                  <div className="flex items-center gap-1.5">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                    <span className="text-[10px] text-muted-foreground">AI Assistant · Online</span>
-                  </div>
-                </div>
-              </div>
-              <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
-                <X className="h-4 w-4" />
+function XpIAPanel({ topic }: { topic: XpIATopic }) {
+  const locale = useLocale();
+  const language = locale === "pt-BR" ? "pt" : "en";
+  const pt = language === "pt";
+  const inputId = useId();
+  const [availability, setAvailability] = useState<"checking" | "guide" | "chat">("checking");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
+  const requestedChat = useRef<AbortController | null>(null);
+  const transcript = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const request = new AbortController();
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(5000)]);
+
+    async function checkStatus() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/ai/status`, { cache: "no-store", signal });
+        const status = response.ok ? await response.json() : null;
+        if (!request.signal.aborted) {
+          setAvailability(status?.data?.available === true ? "chat" : "guide");
+        }
+      } catch {
+        if (!request.signal.aborted) setAvailability("guide");
+      }
+    }
+
+    void checkStatus();
+    return () => {
+      request.abort();
+      requestedChat.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight;
+  }, [messages, loading]);
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const content = input.trim();
+    if (availability !== "chat" || !content || requestedChat.current) return;
+
+    const request = new AbortController();
+    requestedChat.current = request;
+    setLoading(true);
+    setNotice("");
+
+    const conversation: Message[] = [...messages, { role: "user", content }];
+    setMessages(conversation);
+    setInput("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/ai/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: recentConversation(conversation), locale }),
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
+      });
+
+      if (response.status === 429) {
+        setMessages(messages);
+        setInput(content);
+        setNotice(pt ? "Limite de mensagens atingido. Tente novamente em instantes." : "Message limit reached. Try again shortly.");
+        return;
+      }
+      if (!response.ok) throw new Error("Chat request failed");
+
+      const payload = await response.json();
+      const answer = payload?.data?.response;
+      if (typeof answer !== "string" || !answer.trim()) throw new Error("Missing answer");
+      setMessages([...conversation, { role: "assistant", content: answer }]);
+    } catch {
+      if (!request.signal.aborted) setAvailability("guide");
+    } finally {
+      requestedChat.current = null;
+      if (!request.signal.aborted) setLoading(false);
+    }
+  }
+
+  const orderedTopics = [topic, ...(Object.keys(guideTopics) as XpIATopic[]).filter((item) => item !== topic)];
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>XpIA</DialogTitle>
+        <DialogDescription role="status">
+          {availability === "chat"
+            ? (pt ? "Chat generativo" : "Generative chat")
+            : availability === "checking"
+              ? (pt ? "Guia contextual · verificando disponibilidade do chat" : "Contextual guide · checking chat availability")
+              : (pt ? "Guia contextual · chat generativo indisponível" : "Contextual guide · generative chat unavailable")}
+        </DialogDescription>
+      </DialogHeader>
+
+      {availability === "chat" ? (
+        <>
+          <div ref={transcript} role="log" aria-label={pt ? "Conversa" : "Conversation"} className="max-h-64 space-y-3 overflow-y-auto">
+            {messages.map((message, index) => (
+              <p key={index} className={cn("rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap wrap-anywhere", message.role === "user" && "ml-6 bg-primary/15")}>
+                <span className="sr-only">{message.role === "assistant" ? "XpIA" : pt ? "Você" : "You"} </span>
+                {message.content}
+              </p>
+            ))}
+            {loading && <p className="text-sm text-muted-foreground">{pt ? "Aguardando resposta…" : "Waiting for a response…"}</p>}
+          </div>
+          <form onSubmit={sendMessage} className="space-y-2">
+            <label htmlFor={inputId} className="text-sm font-medium">{pt ? "Sua pergunta" : "Your question"}</label>
+            <div className="flex gap-2">
+              <Input id={inputId} value={input} onChange={(event) => setInput(event.target.value)} maxLength={MAX_MESSAGE_LENGTH} aria-describedby={`${inputId}-privacy`} />
+              <Button type="submit" size="icon" disabled={!input.trim() || loading} aria-label={pt ? "Enviar" : "Send"}>
+                <Send className="size-4" />
               </Button>
             </div>
+            <p id={`${inputId}-privacy`} className="text-xs text-muted-foreground">
+              {pt
+                ? "As mensagens são enviadas ao OpenRouter. Use exemplos e remova credenciais, dados pessoais e dados de pagamentos."
+                : "Messages go to OpenRouter. Use examples and remove credentials, personal data and payment information."}
+            </p>
+            {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+          </form>
+        </>
+      ) : (
+        <ul className="space-y-2">
+          {orderedTopics.map((item) => {
+            const guide = guideTopics[item];
+            const [title, text] = guide[language];
+            const isSupport = item === "operations";
 
-            {/* Messages */}
-            <div
-              ref={scrollRef}
-              className="scrollbar-thin relative z-10 flex-1 overflow-y-auto px-5 py-4"
-            >
-              <div className="flex flex-col gap-4">
-                {messages.map((msg) => (
-                  <motion.div
-                    key={msg.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={cn(
-                      "flex gap-3",
-                      msg.role === "user" && "flex-row-reverse"
-                    )}
-                  >
-                    <div className={cn(
-                      "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
-                      msg.role === "assistant"
-                        ? "bg-gradient-to-br from-primary to-primary/60"
-                        : "bg-muted"
-                    )}>
-                      {msg.role === "assistant" ? (
-                        <Bot className="h-4 w-4 text-white" />
-                      ) : (
-                        <UserIcon className="h-4 w-4 text-muted-foreground" />
-                      )}
-                    </div>
-                    <div className={cn(
-                      "max-w-[75%] rounded-2xl px-4 py-2.5 text-sm",
-                      msg.role === "assistant"
-                        ? "rounded-tl-sm bg-card border border-border/40 text-foreground"
-                        : "rounded-tr-sm bg-primary text-primary-foreground"
-                    )}>
-                      <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
-                    </div>
-                  </motion.div>
-                ))}
-                {loading && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex gap-3"
-                  >
-                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-primary to-primary/60">
-                      <Bot className="h-4 w-4 text-white" />
-                    </div>
-                    <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-border/40 bg-card px-4 py-3">
-                      <span className="h-2 w-2 animate-bounce rounded-full bg-primary/60" style={{ animationDelay: "0ms" }} />
-                      <span className="h-2 w-2 animate-bounce rounded-full bg-primary/60" style={{ animationDelay: "150ms" }} />
-                      <span className="h-2 w-2 animate-bounce rounded-full bg-primary/60" style={{ animationDelay: "300ms" }} />
-                    </div>
-                  </motion.div>
-                )}
-              </div>
-            </div>
-
-            {/* Input */}
-            <div className="relative z-10 border-t border-border/60 px-5 py-4">
-              <div className="flex items-center gap-2">
-                <Input
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Pergunte sobre pagamentos, FX, onboarding..."
-                  disabled={loading}
-                  className="flex-1"
-                />
-                <Button
-                  size="icon"
-                  onClick={sendMessage}
-                  disabled={!input.trim() || loading}
-                  className="shrink-0"
-                >
-                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                </Button>
-              </div>
-              <p className="mt-2 text-[10px] text-muted-foreground">
-                XpIA pode cometer erros. Verifique informações importantes. Powered by OpenRouter.
-              </p>
-            </div>
-          </motion.div>
-        </motion.div>
+            return (
+              <li key={item} className="space-y-1 rounded-lg border p-3">
+                <h3 className="text-sm font-medium">{title}</h3>
+                <p className="text-sm text-muted-foreground">{text}</p>
+                <Link href={guide.href} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                  {isSupport ? (pt ? "Contatar suporte" : "Contact support") : (pt ? "Ver documentação" : "View documentation")}
+                  <ArrowUpRight aria-hidden="true" className="size-3" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </AnimatePresence>
+    </>
   );
 }

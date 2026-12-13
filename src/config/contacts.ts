@@ -29,36 +29,36 @@ export const SUPPORT_SERVICES = [
     icon: "Zap",
     title: "Payments Infrastructure",
     description:
-      "Accept cards, Pix, MB WAY, Apple Pay, Google Pay and SEPA through a single API. 120+ currencies, 45 countries.",
+      "Connect your Store to checkout and payment APIs. Available methods and currencies depend on your provider and Store configuration.",
   },
   {
     icon: "Wallet",
     title: "Multi-Currency Wallets",
     description:
-      "Hold, convert and settle in EUR, USD, BRL and GBP. Real-time FX at mid-market rates.",
+      "Review wallet balances, movements and settlements by currency in the dashboard.",
   },
   {
     icon: "ShieldCheck",
     title: "Risk & Compliance",
     description:
-      "AI-powered fraud scoring, velocity rules, chargeback protection. PCI DSS Level 1, SOC 2 Type II.",
+      "Get support with account verification, payment reviews and secure integration practices.",
   },
   {
     icon: "Code2",
     title: "Developer Platform",
     description:
-      "Typed SDKs (Node, Python, PHP, Go), webhooks, API explorer. Go from signup to first payment in minutes.",
+      "Use the API documentation and webhook guides to build and test your integration.",
   },
   {
     icon: "Banknote",
-    title: "Treasury & FX",
+    title: "Treasury & Settlements",
     description:
-      "Unified liquidity, reserves, cashflow. Hedge exposure across currencies with instant settlement.",
+      "Review pending and available balances and check your settlement terms.",
   },
   {
     icon: "BarChart3",
     title: "Analytics & Insights",
     description:
-      "Revenue, conversion funnels, country breakdown, payment method distribution. Real-time dashboards.",
+      "Review payment activity and available reporting in your dashboard.",
   },
 ] as const;

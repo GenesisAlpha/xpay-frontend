@@ -27,7 +27,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { XPayLogo } from "@/components/brand/XPayLogo";
-import { XpIAChat } from "@/components/shared/xpia-chat";
+import { XpIAChat, type XpIATopic } from "@/components/shared/xpia-chat";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config";
 
@@ -227,7 +227,9 @@ function SidebarBody({
   );
 }
 
-function TopBar({ onMenu, onXpiaOpen, onNavigate }: { onMenu: () => void; onXpiaOpen: () => void; onNavigate: (viewId: string) => void }) {
+const subscribeToHydration = () => () => {};
+
+function TopBar({ onMenu, xpiaTopic, onNavigate }: { onMenu: () => void; xpiaTopic: XpIATopic; onNavigate: (viewId: string) => void }) {
   const { theme, setTheme } = useTheme();
   const user = useAuth((s) => s.user);
   const logout = useAuth((s) => s.logout);
@@ -235,8 +237,7 @@ function TopBar({ onMenu, onXpiaOpen, onNavigate }: { onMenu: () => void; onXpia
   const setNotificationsOpen = useUi((s) => s.setNotificationsOpen);
   const toggleSidebar = useUi((s) => s.toggleSidebar);
   const t = useT();
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => setMounted(true), []);
+  const mounted = React.useSyncExternalStore(subscribeToHydration, () => true, () => false);
 
   return (
     <header className="safe-top sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/60 bg-background/80 px-3 backdrop-blur-xl sm:px-5">
@@ -264,9 +265,11 @@ function TopBar({ onMenu, onXpiaOpen, onNavigate }: { onMenu: () => void; onXpia
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> {t("common.live")}
           </span>
         </Button>
-        <Button variant="ghost" size="icon" onClick={onXpiaOpen} aria-label="XpIA Assistant" title="Chat with XpIA">
-          <Sparkles className="h-[18px] w-[18px] text-primary" />
-        </Button>
+        <XpIAChat topic={xpiaTopic} trigger={
+          <Button variant="ghost" size="icon" aria-label="XpIA">
+            <Sparkles className="h-[18px] w-[18px] text-primary" />
+          </Button>
+        } />
         <LanguageSwitcher />
         <Button variant="ghost" size="icon" onClick={() => setNotificationsOpen(true)} aria-label={t("shell.notifications")}>
           <Bell className="h-[18px] w-[18px]" />
@@ -399,6 +402,13 @@ function NotificationsPanel() {
   );
 }
 
+function getXpIATopic(mode: "merchant" | "admin", view: string): XpIATopic {
+  if (mode === "admin" || view === "wallets" || view.startsWith("finance-")) return "operations";
+  if (["developers", "api-keys", "webhooks"].includes(view)) return "integration";
+  if (["payments", "payment-links", "payment-methods"].includes(view)) return "payments";
+  return "onboarding";
+}
+
 export function DashboardShell({
   mode,
   children,
@@ -412,7 +422,6 @@ export function DashboardShell({
   const { activeMerchantView, activeAdminView, setMerchantView, setAdminView } = useUi();
   const active = mode === "merchant" ? activeMerchantView : activeAdminView;
   const select = mode === "merchant" ? setMerchantView : setAdminView;
-  const [xpiaOpen, setXpiaOpen] = React.useState(false);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -441,7 +450,7 @@ export function DashboardShell({
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar onMenu={() => setSidebarOpen(true)} onXpiaOpen={() => setXpiaOpen(true)} onNavigate={(v) => select(v as never)} />
+        <TopBar onMenu={() => setSidebarOpen(true)} xpiaTopic={getXpIATopic(mode, active)} onNavigate={(v) => select(v as never)} />
         <main className="scrollbar-thin flex-1 overflow-y-auto">
           <AnimatePresence mode="wait">
             <motion.div
@@ -460,7 +469,6 @@ export function DashboardShell({
 
       <CommandPalette items={sections} active={active} onSelect={select} />
       <NotificationsPanel />
-      <XpIAChat open={xpiaOpen} onClose={() => setXpiaOpen(false)} />
     </div>
   );
 }

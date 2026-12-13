@@ -44,9 +44,6 @@ export function setMemAuth(token: string | null, refresh: string | null, user: u
   _memToken = token; _memRefresh = refresh; _memUser = user;
 }
 
-let _onLogout: ((reason?: string) => void) | null = null;
-export function registerLogoutHandler(fn: (reason?: string) => void) { _onLogout = fn; }
-
 function clearOnboardingMarker() {
   if (typeof window !== "undefined") {
     sessionStorage.removeItem(XP_ONBOARDING_SESSION_KEY);
@@ -66,12 +63,6 @@ export const useAuth = create<AuthState>()(
             if (state?.accessToken) { _memToken = state.accessToken; _memRefresh = state.refreshToken; _memUser = state.user; }
           }
         } catch { /* ignore */ }
-        registerLogoutHandler(() => {
-          clearAuthenticationStorage();
-          clearOnboardingMarker();
-          _memToken = null; _memRefresh = null; _memUser = null;
-          set({ user: null, accessToken: null, refreshToken: null, authenticated: false, isLoading: false, sessionChecked: true, sessionStatus: "unauthenticated", networkError: false });
-        });
       }
 
       return {

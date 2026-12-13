@@ -9,7 +9,7 @@
 - **No generic AI-SaaS patterns**: No floating decorative gradient orbs/blobs, no repetitive 3-column bento grids, no gratuitous glassmorphism blur, no rainbow gradients, and no invented marketing metrics.
 - **Architectural precision**: Crisp 1px hairline borders, generous whitespace, strict grid alignment, high contrast, and clear visual hierarchy.
 - **Three distinct surfaces**:
-  1. **Marketing Website (`/`)**: Editorial authority, live payment-orchestration flow diagram, honest payment-method availability, developer API snippet, and institutional security architecture.
+  1. **Marketing Website (`/`)**: Public Payment Intelligence demo, illustrative orchestration examples, payment methods subject to store eligibility, developer API snippets, and security architecture.
   2. **Merchant & Admin Workspace (`/` authenticated, `/admin`)**: Operational density with real API states (skeletons, empty states, retryable error states), tabular financial numbers, and forced security flows (`mustChangePassword`).
   3. **Developer Experience (`/doc/*`)**: Practical, copyable API integration guides aligned 1:1 with `https://api.xpay.expert/api/v1`.
 
@@ -48,8 +48,14 @@
 - Wrapped globally in `<MotionConfig reducedMotion="user">` inside `src/providers/app-providers.tsx` so `prefers-reduced-motion` is respected everywhere.
 - **Easing**: Architectural deceleration `[0.16, 1, 0.3, 1]` (durations `180ms–380ms`).
 - **Purposeful motion only**:
-  - Payment orchestration step transitions & payload inspector reveal.
-  - Modal entrance/exit (`PlatformUpdateNotice`, `WebChatWidget`).
+  - Public hero ASCII stream with a pause control.
+  - Modal entrance/exit (`WebChatWidget`).
   - Active sidebar navigation indicator (`layoutId="nav-active"`).
   - Route/view cross-fade in `DashboardShell`.
 - **Prohibited**: Infinite floating decorative blobs, jittery bounce animations on static cards.
+
+## 5. Payment Intelligence Demo
+
+The landing hero pairs a read-only public console with an original ASCII animation. The console uses the shared dashboard cards, tabs, tables, and status badges. Its fixtures are local synthetic data and need no authenticated API calls. The three demo views show a weekly volume summary, transaction provenance, and routing scenarios with provider health and ambiguous outcomes.
+
+The ASCII Canvas implementation uses the specified blue and violet palette and glyph alphabet. It uses original drawing code and has no React Bits Pro dependency. Desktop renders four streams with three glyph rows each. Small screens render two rows at lower resolution. The canvas loads near the viewport, caps drawing at 24 FPS, and suspends animation when offscreen, when the document is hidden, or when manually paused. Reduced-motion visitors get a still frame.

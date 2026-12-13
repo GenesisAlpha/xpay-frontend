@@ -18,12 +18,12 @@ import {
   Webhook,
   Layers,
   Database,
-  CheckCircle2,
-  Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUi } from "@/stores/ui";
 import { XPayLogo } from "@/components/brand/XPayLogo";
+import { PaymentIntelligenceHero } from "@/components/landing/payment-intelligence-hero";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { sdkSnippets } from "@/lib/sdk-snippets";
 import { CONTACTS } from "@/config/contacts";
@@ -33,11 +33,11 @@ import { toast } from "sonner";
 const EASE_ARCH: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 const NAV_ITEMS = [
+  { label: "Demo", href: "#demo" },
   { label: "Arquitetura", href: "#architecture" },
   { label: "Métodos", href: "#methods" },
   { label: "Developers", href: "#developers" },
   { label: "Segurança", href: "#security" },
-  { label: "Docs", href: "/doc" },
   { label: "Suporte", href: "/support" },
 ] as const;
 
@@ -54,8 +54,8 @@ const ORCHESTRATION_STAGES = [
     payload: `{
   "success": true,
   "data": {
-    "sessionId": "cs_live_9f4a2e81c0b3",
-    "checkoutUrl": "https://checkout.xpay.expert/pay/cs_live_9f4a2e81c0b3",
+    "sessionId": "demo_session_1043",
+    "checkoutUrl": "https://checkout.xpay.expert/pay/demo_session_1043",
     "amount": 49.90,
     "currency": "EUR",
     "status": "pending"
@@ -73,25 +73,25 @@ const ORCHESTRATION_STAGES = [
       "Validação multi-tenant por Merchant e Store, deduplicação por chave de idempotência e seleção automática dos métodos autorizados.",
     payload: `{
   "storeCode": "main",
-  "idempotencyKey": "idem_2026_09482",
-  "allowedMethods": ["card", "mb_way", "multibanco", "bizum"],
+  "idempotencyKey": "demo_order_1043",
+  "allowedMethods": ["card"],
   "riskCheck": "passed",
-  "vaultProvider": "stripe_live"
+  "environment": "demo"
 }`,
   },
   {
     step: "03",
     id: "provider",
     title: "Provider Execution",
-    subtitle: "Stripe Live · Encrypted Vault",
-    badge: "TLS 1.3",
+    subtitle: "Provider Adapter",
+    badge: "Exemplo",
     icon: ShieldCheck,
     description:
-      "Credenciais descriptografadas apenas em memória (AES-256-GCM) para criar e confirmar o PaymentIntent sem jamais expor chaves secretas.",
+      "O adaptador usa as credenciais guardadas no cofre para solicitar a operação e receber o estado do provedor.",
     payload: `{
-  "provider": "stripe",
-  "mode": "live",
-  "paymentMethod": "mb_way",
+  "provider": "demo_provider_a",
+  "mode": "demo",
+  "paymentMethod": "card",
   "currency": "EUR",
   "providerStatus": "succeeded"
 }`,
@@ -118,16 +118,15 @@ const ORCHESTRATION_STAGES = [
     id: "ledger",
     title: "Multi-Currency Ledger",
     subtitle: "Wallet & Settlement Entry",
-    badge: "Immutable",
+    badge: "Exemplo",
     icon: Database,
     description:
-      "Lançamento atômico na wallet da moeda correspondente com separação clara entre saldo disponível, pendente e reserva.",
+      "O registro financeiro acompanha o valor e a moeda. A disponibilidade de saldo depende da liquidação.",
     payload: `{
   "walletCurrency": "EUR",
   "entryType": "CREDIT",
   "grossAmount": 49.90,
-  "status": "settled",
-  "reconciled": true
+  "status": "pending_settlement"
 }`,
   },
 ] as const;
@@ -137,7 +136,6 @@ const PAYMENT_RAILS = [
     name: "Cartões (Visa, Mastercard, Amex)",
     region: "Global",
     currencies: "EUR · USD · GBP · BRL",
-    status: "active" as const,
     logo: "/payment-logos/visa.svg",
     secondaryLogo: "/payment-logos/mastercard.svg",
   },
@@ -145,7 +143,6 @@ const PAYMENT_RAILS = [
     name: "MB WAY",
     region: "Portugal",
     currencies: "EUR",
-    status: "active" as const,
     logo: "/brands/mbway.svg",
     darkLogo: "/brands/mbway-dark.svg",
   },
@@ -153,37 +150,25 @@ const PAYMENT_RAILS = [
     name: "Multibanco",
     region: "Portugal",
     currencies: "EUR",
-    status: "active" as const,
     logo: "/payment-logos/multibanco.svg",
   },
   {
     name: "Bizum",
     region: "Espanha",
     currencies: "EUR",
-    status: "active" as const,
     logo: "/brands/bizum.svg",
   },
   {
-    name: "Apple Pay & Google Pay",
+    name: "Apple Pay",
     region: "Global",
     currencies: "EUR · USD · GBP",
-    status: "active" as const,
     logo: "/payment-logos/apple-pay.svg",
-    secondaryLogo: "/payment-logos/google-pay.svg",
   },
   {
     name: "PIX",
     region: "Brasil",
     currencies: "BRL",
-    status: "active" as const,
     logo: "/payment-logos/pix.svg",
-  },
-  {
-    name: "SEPA Direct Debit",
-    region: "Zona Euro",
-    currencies: "EUR",
-    status: "upcoming" as const,
-    logo: "/payment-logos/sepa.svg",
   },
 ];
 
@@ -224,16 +209,11 @@ const CODE_LANGS: { id: keyof typeof sdkSnippets; label: string }[] = [
 
 export default function LandingPage() {
   const setAppView = useUi((s) => s.setAppView);
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
+  const { resolvedTheme, setTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-  const [activeStageIdx, setActiveStageIdx] = React.useState(0);
   const [activeLang, setActiveLang] = React.useState<keyof typeof sdkSnippets>("curl");
   const [copied, setCopied] = React.useState(false);
 
-  React.useEffect(() => setMounted(true), []);
-
-  const activeStage = ORCHESTRATION_STAGES[activeStageIdx];
   const currentSnippet = sdkSnippets[activeLang] || sdkSnippets.curl;
 
   const handleCopySnippet = () => {
@@ -249,7 +229,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-emerald-500/20">
+    <div lang="pt" className="min-h-screen bg-background text-foreground selection:bg-indigo-500/20">
       {/* Top Architectural Navigation */}
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -271,35 +251,32 @@ export default function LandingPage() {
 
           <div className="hidden items-center gap-2 lg:flex">
             <LanguageSwitcher />
-            {mounted && (
+            {resolvedTheme && (
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
                 aria-label="Alternar tema"
                 className="h-9 w-9"
               >
-                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={() => setAppView("login")}>
-              Entrar
-            </Button>
-            <Button size="sm" onClick={() => setAppView("login")} className="gap-1.5">
+            <Button size="sm" onClick={() => setAppView("login")} className="gap-1.5 bg-[#2b51e0] text-white hover:bg-[#2344bd]">
               Acessar Console
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </div>
 
           <div className="flex items-center gap-1 lg:hidden">
-            {mounted && (
+            {resolvedTheme && (
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
                 aria-label="Alternar tema"
               >
-                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </Button>
             )}
             <Button
@@ -307,6 +284,8 @@ export default function LandingPage() {
               size="icon"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls={mobileMenuOpen ? "mobile-landing-navigation" : undefined}
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
@@ -317,6 +296,7 @@ export default function LandingPage() {
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
+              id="mobile-landing-navigation"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
@@ -336,19 +316,11 @@ export default function LandingPage() {
                 ))}
                 <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
                   <Button
-                    variant="outline"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       setAppView("login");
                     }}
-                  >
-                    Entrar
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setAppView("login");
-                    }}
+                    className="bg-[#2b51e0] text-white hover:bg-[#2344bd]"
                   >
                     Acessar Console
                   </Button>
@@ -360,201 +332,97 @@ export default function LandingPage() {
       </header>
 
       <main id="top">
-        {/* Editorial Hero Section */}
-        <section className="border-b border-border bg-card">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: EASE_ARCH }}
-              className="max-w-3xl"
-            >
-              <div className="inline-flex items-center gap-2 rounded-md border border-border bg-muted/60 px-3 py-1 text-xs font-medium text-foreground">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                XPAY — Modern Financial Infrastructure
-              </div>
-
-              <h1 className="mt-6 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
-                Infraestrutura de pagamentos desenhada para precisão operacional.
-              </h1>
-
-              <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Orquestração de pagamentos, checkout hospedado, ledger multi-moeda e webhooks assinados sob uma única API REST em{" "}
-                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
-                  api.xpay.expert
-                </code>
-                .
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button size="lg" onClick={() => setAppView("login")} className="gap-2">
-                  Acessar Painel Merchant
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-                <Button size="lg" variant="outline" asChild className="gap-2">
-                  <a href="/doc">
-                    Documentação API
-                    <ArrowUpRight className="h-4 w-4" />
-                  </a>
-                </Button>
-              </div>
-            </motion.div>
-
-            {/* Architectural Spec Strip (Factual, zero invented metrics) */}
-            <div className="mt-14 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
-              {[
-                { label: "API Core", value: "REST v1", sub: "api.xpay.expert" },
-                { label: "Checkout Hospedado", value: "Hosted & Embed", sub: "checkout.xpay.expert" },
-                { label: "Cofre de Provedores", value: "AES-256-GCM", sub: "Chaves isoladas" },
-                { label: "Webhooks", value: "HMAC-SHA256", sub: "Entrega assinada" },
-              ].map((spec) => (
-                <div key={spec.label} className="bg-card px-4 py-4 sm:px-5">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    {spec.label}
-                  </p>
-                  <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground sm:text-base">
-                    {spec.value}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{spec.sub}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <PaymentIntelligenceHero onLogin={() => setAppView("login")} />
 
         {/* Interactive Payment Orchestration Lifecycle */}
-        <section id="architecture" className="border-b border-border bg-background py-16 sm:py-24">
+        <section id="architecture" className="scroll-mt-16 border-b border-border bg-background py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                01 / Arquitetura de Orquestração
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                Arquitetura de orquestração
               </p>
               <h2 className="mt-2 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 Ciclo completo do pagamento, do checkout ao ledger.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Selecione cada etapa abaixo para inspecionar o fluxo real executado pela infraestrutura XPAY.
+                Explore um exemplo de ponta a ponta com dados sintéticos para cada etapa.
               </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Stage Selector List */}
-              <div className="flex flex-col gap-2 lg:col-span-5" role="tablist" aria-label="Etapas de orquestração">
-                {ORCHESTRATION_STAGES.map((stage, idx) => {
-                  const isActive = idx === activeStageIdx;
+            <Tabs defaultValue="checkout" orientation="vertical" className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <TabsList className="h-auto w-full flex-col items-stretch gap-2 bg-transparent p-0 lg:col-span-5" aria-label="Etapas de orquestração">
+                {ORCHESTRATION_STAGES.map((stage) => {
                   const Icon = stage.icon;
                   return (
-                    <button
+                    <TabsTrigger
                       key={stage.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => setActiveStageIdx(idx)}
-                      className={cn(
-                        "group relative flex items-start gap-3.5 rounded-lg border px-4 py-3.5 text-left transition-colors",
-                        isActive
-                          ? "border-emerald-600/50 bg-card shadow-xs dark:border-emerald-500/50"
-                          : "border-border bg-card/50 hover:bg-card"
-                      )}
+                      value={stage.id}
+                      className="group h-auto w-full min-w-0 flex-none items-start justify-start gap-3.5 rounded-lg border border-border bg-card/50 px-4 py-3.5 text-left transition-colors hover:bg-card data-[state=active]:border-indigo-600/50 data-[state=active]:bg-card dark:data-[state=active]:border-indigo-500/50 dark:data-[state=active]:bg-card"
                     >
-                      <span
-                        className={cn(
-                          "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold",
-                          isActive
-                            ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                            : "border-border bg-muted text-muted-foreground"
-                        )}
-                      >
+                      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted font-mono text-xs font-semibold text-muted-foreground group-data-[state=active]:border-indigo-600/30 group-data-[state=active]:bg-indigo-500/10 group-data-[state=active]:text-indigo-700 dark:group-data-[state=active]:text-indigo-300">
                         {stage.step}
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-foreground">
-                            {stage.title}
-                          </span>
-                          <Icon
-                            className={cn(
-                              "h-4 w-4 shrink-0",
-                              isActive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
-                            )}
-                          />
-                        </div>
-                        <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-foreground">{stage.title}</span>
+                          <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-data-[state=active]:text-indigo-600 dark:group-data-[state=active]:text-indigo-300" />
+                        </span>
+                        <span className="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground">
                           {stage.subtitle}
-                        </p>
-                      </div>
-                    </button>
+                        </span>
+                      </span>
+                    </TabsTrigger>
                   );
                 })}
-              </div>
+              </TabsList>
 
-              {/* Technical Inspector Panel */}
-              <div className="lg:col-span-7">
-                <div className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xs">
-                  <div className="flex items-center justify-between border-b border-border bg-muted/40 px-5 py-3">
-                    <div className="flex items-center gap-2 font-mono text-xs text-foreground">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                      <span>{activeStage.subtitle}</span>
+              {ORCHESTRATION_STAGES.map((stage) => (
+                <TabsContent key={stage.id} value={stage.id} className="min-w-0 focus-visible:ring-2 focus-visible:ring-ring lg:col-span-7">
+                  <div className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-5 py-3">
+                      <span className="font-mono text-xs text-foreground">{stage.subtitle}</span>
+                      <span className="rounded border border-indigo-600/25 bg-indigo-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                        {stage.badge}
+                      </span>
                     </div>
-                    <span className="rounded border border-emerald-600/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                      {activeStage.badge}
-                    </span>
-                  </div>
-
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={activeStage.id}
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.2, ease: EASE_ARCH }}
-                      className="flex flex-1 flex-col justify-between p-5 sm:p-6"
-                    >
+                    <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
                       <div>
-                        <h3 className="text-base font-semibold text-foreground">
-                          {activeStage.step}. {activeStage.title}
-                        </h3>
-                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                          {activeStage.description}
-                        </p>
+                        <h3 className="text-base font-semibold text-foreground">{stage.title}</h3>
+                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{stage.description}</p>
                       </div>
-
-                      <div className="mt-6 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-4">
-                        <pre className="font-mono text-xs leading-relaxed text-slate-200">
-                          <code>{activeStage.payload}</code>
-                        </pre>
+                      <div className="mt-6 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-4 focus-visible:ring-2 focus-visible:ring-ring" role="region" aria-label={`Exemplo JSON da etapa ${stage.title}`} tabIndex={0}>
+                        <pre className="font-mono text-xs leading-relaxed text-slate-200"><code>{stage.payload}</code></pre>
                       </div>
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-              </div>
-            </div>
+                    </div>
+                  </div>
+                </TabsContent>
+              ))}
+            </Tabs>
           </div>
         </section>
 
         {/* Honest Payment Methods Matrix */}
-        <section id="methods" className="border-b border-border bg-card py-16 sm:py-24">
+        <section id="methods" className="scroll-mt-16 border-b border-border bg-card py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div className="max-w-2xl">
-                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  02 / Rotas de Pagamento
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  Cobertura de pagamento
                 </p>
                 <h2 className="mt-2 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                  Cobertura global e local com transparência real.
+                  Métodos de pagamento por mercado.
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  Métodos habilitados por loja de acordo com a configuração do provedor e a moeda da sessão.
+                  A lista reúne exemplos por mercado. A disponibilidade de cada método depende do provedor, da configuração da loja e da moeda da sessão.
                 </p>
               </div>
             </div>
 
             <div className="mt-10 overflow-hidden rounded-lg border border-border">
               <div className="hidden grid-cols-12 border-b border-border bg-muted/50 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sm:grid">
-                <div className="col-span-5">Método</div>
+                <div className="col-span-6">Método</div>
                 <div className="col-span-3">Região</div>
-                <div className="col-span-2">Moedas</div>
-                <div className="col-span-2 text-right">Disponibilidade</div>
+                <div className="col-span-3">Moedas</div>
               </div>
 
               <div className="divide-y divide-border bg-card">
@@ -563,7 +431,7 @@ export default function LandingPage() {
                     key={rail.name}
                     className="grid grid-cols-1 items-center gap-3 px-5 py-4 sm:grid-cols-12"
                   >
-                    <div className="flex items-center gap-3 sm:col-span-5">
+                    <div className="flex items-center gap-3 sm:col-span-6">
                       <div className="flex h-9 min-w-[68px] items-center justify-center gap-1.5 rounded-md border border-border bg-white px-2.5 dark:bg-slate-900">
                         <img
                           src={rail.logo}
@@ -599,23 +467,10 @@ export default function LandingPage() {
                       {rail.region}
                     </div>
 
-                    <div className="font-mono text-xs text-muted-foreground sm:col-span-2">
+                    <div className="font-mono text-xs text-muted-foreground sm:col-span-3">
                       {rail.currencies}
                     </div>
 
-                    <div className="flex sm:col-span-2 sm:justify-end">
-                      {rail.status === "active" ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-600/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Ativo
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                          <Clock className="h-3.5 w-3.5" />
-                          Em breve
-                        </span>
-                      )}
-                    </div>
                   </div>
                 ))}
               </div>
@@ -624,15 +479,15 @@ export default function LandingPage() {
         </section>
 
         {/* Developer Experience */}
-        <section id="developers" className="border-b border-border bg-background py-16 sm:py-24">
+        <section id="developers" className="scroll-mt-16 border-b border-border bg-background py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
               <div className="lg:col-span-5">
-                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  03 / Developer Experience
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  Developers
                 </p>
                 <h2 className="mt-2 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                  Uma API limpa, previsível e pronta para produção.
+                  Uma API para integrar pagamentos.
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
                   Integre checkout hospedado, checkout embarcado ou cobrança direta com respostas padronizadas, chaves por loja e documentação completa.
@@ -679,10 +534,11 @@ export default function LandingPage() {
                           key={lang.id}
                           type="button"
                           onClick={() => setActiveLang(lang.id)}
+                          aria-pressed={activeLang === lang.id}
                           className={cn(
                             "rounded-md px-2.5 py-1 font-mono text-xs transition-colors",
                             activeLang === lang.id
-                              ? "bg-emerald-500/15 text-emerald-400"
+                              ? "bg-indigo-500/15 text-emerald-400"
                               : "text-slate-400 hover:text-slate-200"
                           )}
                         >
@@ -699,7 +555,7 @@ export default function LandingPage() {
                       {copied ? "Copiado" : "Copiar"}
                     </button>
                   </div>
-                  <div className="overflow-x-auto p-5">
+                  <div className="overflow-x-auto p-5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" role="region" aria-label="Exemplo de integração" tabIndex={0}>
                     <pre className="font-mono text-xs leading-relaxed text-slate-200">
                       <code>{currentSnippet}</code>
                     </pre>
@@ -711,11 +567,11 @@ export default function LandingPage() {
         </section>
 
         {/* Security & Institutional Trust */}
-        <section id="security" className="border-b border-border bg-card py-16 sm:py-24">
+        <section id="security" className="scroll-mt-16 border-b border-border bg-card py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                04 / Segurança &amp; Isolamento
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                Segurança e isolamento
               </p>
               <h2 className="mt-2 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 Controles de engenharia aplicados em cada camada.
@@ -726,7 +582,7 @@ export default function LandingPage() {
               {SECURITY_CONTROLS.map((ctrl) => (
                 <div key={ctrl.code} className="bg-card p-6 sm:p-8">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span className="font-mono text-xs font-semibold text-indigo-700 dark:text-indigo-300">
                       {ctrl.code}
                     </span>
                     <Lock className="h-4 w-4 text-muted-foreground" />
@@ -754,7 +610,7 @@ export default function LandingPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <Button size="lg" onClick={() => setAppView("login")} className="gap-2">
+                <Button size="lg" onClick={() => setAppView("login")} className="gap-2 bg-[#2b51e0] text-white hover:bg-[#2344bd]">
                   Entrar no Console
                   <ArrowRight className="h-4 w-4" />
                 </Button>

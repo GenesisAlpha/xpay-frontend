@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   Zap, Wallet, ShieldCheck, Code2, Banknote, BarChart3,
@@ -9,6 +10,7 @@ import {
 import { CONTACTS, SUPPORT_SERVICES } from "@/config/contacts";
 import { useUi } from "@/stores/ui";
 import { XSymbol } from "@/components/shared/x-symbol";
+import { XpIAChat } from "@/components/shared/xpia-chat";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,16 +27,16 @@ export default function SupportPage() {
       {/* Nav */}
       <nav className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <button onClick={() => window.location.href = "/"} className="flex items-center gap-2.5">
+          <Link href="/" className="flex items-center gap-2.5">
             <XSymbol className="h-8 w-8" />
             <span className="text-lg font-semibold">XPay Expert</span>
-          </button>
+          </Link>
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm" onClick={() => window.location.href = "/"}>
-              Back to home
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/">Back to home</Link>
             </Button>
-            <Button size="sm" onClick={() => setAppView("login")}>
-              Sign in
+            <Button size="sm" asChild>
+              <Link href="/" onClick={() => setAppView("login")}>Sign in</Link>
             </Button>
           </div>
         </div>
@@ -63,7 +65,7 @@ export default function SupportPage() {
                 How can we <span className="bg-gradient-to-r from-primary to-emerald-400 bg-clip-text text-transparent">help you?</span>
               </h1>
               <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">
-                Get help with payments, wallets, API integration, or talk to our AI assistant.
+                Get help with payments, wallets and API integration.
                 Our team is available across multiple channels.
               </p>
             </motion.div>
@@ -224,16 +226,17 @@ export default function SupportPage() {
                   </div>
                   <div className="text-left">
                     <h3 className="text-lg font-semibold">Meet XpIA</h3>
-                    <p className="text-xs text-muted-foreground">Your AI payments assistant</p>
+                    <p className="text-xs text-muted-foreground">XPAY guidance and chat</p>
                   </div>
                 </div>
                 <p className="max-w-md text-sm text-muted-foreground">
-                  Ask about payments, FX, onboarding, API integration and more.
-                  XpIA is available 24/7 to help you get started.
+                  Find guidance on setup, payments and API integration.
                 </p>
-                <Button size="lg" className="gap-2" onClick={() => window.location.href = "/?view=xpia"}>
-                  <Sparkles className="h-4 w-4" /> Chat with XpIA
-                </Button>
+                <XpIAChat trigger={
+                  <Button size="lg" className="gap-2">
+                    <Sparkles className="h-4 w-4" /> Open XpIA
+                  </Button>
+                } />
               </div>
             </Card>
           </motion.div>
@@ -248,8 +251,8 @@ export default function SupportPage() {
             <span className="text-sm font-medium">© 2026 XPay Expert</span>
           </div>
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
-            <button onClick={() => window.location.href = "/"} className="hover:text-foreground">Home</button>
-            <button onClick={() => setAppView("login")} className="hover:text-foreground">Sign in</button>
+            <Link href="/" className="hover:text-foreground">Home</Link>
+            <Link href="/" onClick={() => setAppView("login")} className="hover:text-foreground">Sign in</Link>
             <a href={`mailto:${CONTACTS.email.address}`} className="hover:text-foreground">{CONTACTS.email.address}</a>
           </div>
         </div>

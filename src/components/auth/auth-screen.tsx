@@ -288,13 +288,14 @@ export function AuthScreen() {
                       <p className="mt-1.5 text-sm text-muted-foreground">{t("auth.loginSubtitle")}</p>
 
                       <form onSubmit={loginForm.handleSubmit(onLogin)} className="mt-6 flex flex-col gap-4">
-                        <Field label={t("auth.email")} error={loginForm.formState.errors.email?.message}>
+                        <Field id="login-email" label={t("auth.email")} error={loginForm.formState.errors.email?.message}>
                           <div className="relative">
                             <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input className="pl-9" type="email" placeholder="you@company.com" autoComplete="email" {...loginForm.register("email")} />
+                            <Input id="login-email" className="pl-9" type="email" placeholder="you@company.com" autoComplete="email" {...loginForm.register("email")} />
                           </div>
                         </Field>
                         <Field
+                          id="login-password"
                           label={t("auth.password")}
                           error={loginForm.formState.errors.password?.message}
                           action={
@@ -303,7 +304,7 @@ export function AuthScreen() {
                             </button>
                           }
                         >
-                          <PasswordInput show={showPwd} onToggle={() => setShowPwd((s) => !s)} autoComplete="current-password" {...loginForm.register("password")} />
+                          <PasswordInput id="login-password" show={showPwd} onToggle={() => setShowPwd((s) => !s)} autoComplete="current-password" {...loginForm.register("password")} />
                         </Field>
                         <div className="flex items-center gap-2">
                           <Checkbox id="remember" defaultChecked onCheckedChange={(v) => loginForm.setValue("remember", v === true)} />
@@ -333,26 +334,26 @@ export function AuthScreen() {
                       <p className="mt-1.5 text-sm text-muted-foreground">{t("auth.registerSubtitle")}</p>
 
                       <form onSubmit={registerForm.handleSubmit(onRegister)} className="mt-6 flex flex-col gap-4">
-                        <Field label={t("auth.fullName")} error={registerForm.formState.errors.name?.message}>
+                        <Field id="register-name" label={t("auth.fullName")} error={registerForm.formState.errors.name?.message}>
                           <div className="relative">
                             <UserIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input className="pl-9" autoComplete="name" placeholder={t("auth.fullNamePlaceholder")} {...registerForm.register("name")} />
+                            <Input id="register-name" className="pl-9" autoComplete="name" placeholder={t("auth.fullNamePlaceholder")} {...registerForm.register("name")} />
                           </div>
                         </Field>
-                        <Field label={t("auth.email")} error={registerForm.formState.errors.email?.message}>
+                        <Field id="register-email" label={t("auth.email")} error={registerForm.formState.errors.email?.message}>
                           <div className="relative">
                             <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input className="pl-9" type="email" placeholder="you@company.com" autoComplete="email" {...registerForm.register("email")} />
+                            <Input id="register-email" className="pl-9" type="email" placeholder="you@company.com" autoComplete="email" {...registerForm.register("email")} />
                           </div>
                         </Field>
-                        <Field label={t("auth.companyName")} error={registerForm.formState.errors.companyName?.message}>
+                        <Field id="register-organization" label={t("auth.companyName")} error={registerForm.formState.errors.companyName?.message}>
                           <div className="relative">
                             <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input className="pl-9" autoComplete="organization" placeholder={t("auth.companyPlaceholder")} {...registerForm.register("companyName")} />
+                            <Input id="register-organization" className="pl-9" autoComplete="organization" placeholder={t("auth.companyPlaceholder")} {...registerForm.register("companyName")} />
                           </div>
                         </Field>
-                        <Field label={t("auth.password")} error={registerForm.formState.errors.password?.message}>
-                          <PasswordInput show={showPwd} onToggle={() => setShowPwd((s) => !s)} autoComplete="new-password" {...registerForm.register("password")} />
+                        <Field id="register-password" label={t("auth.password")} error={registerForm.formState.errors.password?.message}>
+                          <PasswordInput id="register-password" show={showPwd} onToggle={() => setShowPwd((s) => !s)} autoComplete="new-password" {...registerForm.register("password")} />
                         </Field>
                         <div className="flex items-start gap-2">
                           <Checkbox id="terms" onCheckedChange={(v) => { if (v === true) registerForm.setValue("terms", true); }} />
@@ -388,12 +389,12 @@ export function AuthScreen() {
 
 // ---- Small field primitives ----
 function Field({
-  label, error, action, children,
-}: { label: string; error?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  id, label, error, action, children,
+}: { id: string; label: string; error?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-medium text-foreground">{label}</label>
+        <label htmlFor={id} className="text-xs font-medium text-foreground">{label}</label>
         {action}
       </div>
       {children}

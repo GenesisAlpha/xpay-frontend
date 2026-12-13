@@ -10,7 +10,6 @@ import { AuthScreen } from "@/components/auth/auth-screen";
 import { ForcePasswordChange } from "@/components/auth/force-password-change";
 import MerchantOnboarding from "@/components/onboarding/merchant-onboarding";
 import { XPayLogo } from "@/components/brand/XPayLogo";
-import { PlatformUpdateNotice } from "@/components/landing/platform-update-notice";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
@@ -116,10 +115,5 @@ export default function Home() {
     return <AuthScreen />;
   }
 
-  return (
-    <>
-      <LandingPage />
-      <PlatformUpdateNotice />
-    </>
-  );
+  return <LandingPage />;
 }

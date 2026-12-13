@@ -3,17 +3,15 @@ import axios, {
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from "axios";
-import type { ApiError, ApiResponse } from "@/types";
+import type { ApiError, ApiResponse, AuthEnvelope } from "@/types";
 import { API_BASE_URL } from "@/config";
-import { getMemToken, getMemRefresh, registerLogoutHandler } from "@/stores/auth";
+import { getMemToken, getMemRefresh, setMemAuth, useAuth } from "@/stores/auth";
 
 /**
  * XPay Expert API client v2.
  * Uses in-memory token cache from auth store (no direct localStorage access).
  * 401 interceptor: single-flight session recovery, no loops.
  */
-
-let sessionRecoveryRunning = false;
 
 export const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -30,19 +28,35 @@ api.interceptors.request.use(
   (err) => Promise.reject(err)
 );
 
-// Response interceptor: 401 → single-flight recovery
-let isRefreshing = false;
-let failedQueue: Array<{ config: AxiosRequestConfig; resolve: (v: unknown) => void; reject: (e: unknown) => void }> = [];
+let refreshInFlight: { accessToken: string; promise: Promise<string> } | null = null;
 
-function processQueue(error: unknown, token: string | null) {
-  failedQueue.forEach(({ config, resolve, reject }) => {
-    if (error || !token) reject(error);
-    else {
-      (config.headers as Record<string, string>) = { ...(config.headers as Record<string, string>), Authorization: `Bearer ${token}` };
-      resolve(api(config));
-    }
+async function renewSession(accessToken: string): Promise<string> {
+  const refreshToken = getMemRefresh();
+  if (!refreshToken) throw new Error("Missing session token");
+
+  const { data } = await api.post<AuthEnvelope>("auth/refresh", { refreshToken });
+  const token = data.data?.token;
+  if (!data.success || typeof token !== "string" || !token) {
+    throw new Error("Invalid refresh response");
+  }
+  if (getMemToken() !== accessToken || getMemRefresh() !== refreshToken) {
+    throw new Error("Session changed during refresh");
+  }
+
+  // v3.1 reissues one JWT, which the next renewal also uses.
+  setMemAuth(token, token, useAuth.getState().user);
+  useAuth.setState({ accessToken: token, refreshToken: token });
+  return token;
+}
+
+function refreshSession(accessToken: string): Promise<string> {
+  if (refreshInFlight?.accessToken === accessToken) return refreshInFlight.promise;
+
+  const promise = renewSession(accessToken).finally(() => {
+    if (refreshInFlight?.promise === promise) refreshInFlight = null;
   });
-  failedQueue = [];
+  refreshInFlight = { accessToken, promise };
+  return promise;
 }
 
 api.interceptors.response.use(
@@ -54,55 +68,28 @@ api.interceptors.response.use(
        original.url.includes("auth/refresh") || original.url.includes("auth/forgot") ||
        original.url.includes("auth/reset") || original.url.includes("auth/logout"));
 
-    if (isAuthRoute) return Promise.reject(normalizeError(error));
-
-    if (error.response?.status === 401 && !original._retry) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => { failedQueue.push({ config: original, resolve, reject }); });
-      }
-      const refreshToken = getMemRefresh();
-      if (!refreshToken) {
-        handleUnauthorized();
-        return Promise.reject(normalizeError(error));
-      }
+    const accessToken = getMemToken();
+    if (
+      error.response?.status === 401 &&
+      original &&
+      !original._retry &&
+      !isAuthRoute &&
+      accessToken &&
+      original.headers.get("Authorization") === `Bearer ${accessToken}`
+    ) {
       original._retry = true;
-      isRefreshing = true;
       try {
-        const { data } = await axios.post(`${API_BASE_URL}auth/refresh`, { refreshToken },
-          { headers: { "Content-Type": "application/json" } });
-        const newToken = data.data?.token ?? data.accessToken ?? data.token;
-        if (!newToken || typeof newToken !== "string") throw new Error("Invalid refresh response");
-        isRefreshing = false;
-        processQueue(null, newToken);
-        original.headers.set("Authorization", `Bearer ${newToken}`);
-        return api(original);
-      } catch (refreshError) {
-        isRefreshing = false;
-        processQueue(refreshError, null);
-        handleUnauthorized();
-        return Promise.reject(normalizeError(error));
+        const token = await refreshSession(accessToken);
+        if (getMemToken() === token) return api(original);
+      } catch {
+        if (getMemToken() === accessToken) {
+          useAuth.getState().clearSession({ reason: "session_expired" });
+        }
       }
     }
     return Promise.reject(normalizeError(error));
   }
 );
-
-/** Single-flight 401 handler — prevents loops */
-function handleUnauthorized() {
-  if (sessionRecoveryRunning) return;
-  sessionRecoveryRunning = true;
-  try {
-    // Calls auth store clearSession via registerLogoutHandler
-    // This clears auth storage but preserves preferences/locale/theme
-    _onLogout?.("session_expired");
-  } finally {
-    setTimeout(() => { sessionRecoveryRunning = false; }, 1000);
-  }
-}
-
-let _onLogout: ((reason?: string) => void) | null = null;
-// Re-export for auth store to register
-export { registerLogoutHandler };
 
 function normalizeError(err: unknown): ApiError {
   if (axios.isAxiosError(err)) {
