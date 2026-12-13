@@ -18,6 +18,7 @@ import {
   Webhook,
   Layers,
   Database,
+  ScanEye, Network, Link2, PanelsTopLeft, Sparkles, KeyRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,31 +35,40 @@ const EASE_ARCH: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 const NAV_ITEMS = [
   { label: "Demo", href: "#demo" },
-  { label: "Arquitetura", href: "#architecture" },
+  { label: "Soluções", href: "#solutions" },
   { label: "Métodos", href: "#methods" },
   { label: "Developers", href: "#developers" },
   { label: "Segurança", href: "#security" },
   { label: "Suporte", href: "/support" },
 ] as const;
 
+const SOLUTIONS = [
+  { name: "Observer", icon: ScanEye, detail: "Compare a origem, o valor e o estado de cada transação na demonstração.", href: "#demo" },
+  { name: "Orchestrator", icon: Network, detail: "Veja como a escolha de uma rota depende da loja, do método e da moeda.", href: "#architecture" },
+  { name: "Smart Checkout", icon: PanelsTopLeft, detail: "Integre uma página de pagamento hospedada ou incorpore o checkout no seu site.", href: "/doc/checkout" },
+  { name: "Payment Links", icon: Link2, detail: "Crie links para uma loja, com valor definido ou escolhido pelo cliente.", href: "/?auth=login" },
+  { name: "Free Access & Licenses", icon: KeyRound, detail: "Comece com o acesso Free. Consulte as licenças e os recursos disponíveis por loja.", href: "/?auth=register" },
+  { name: "XpIA", icon: Sparkles, detail: "Consulte o guia de integração e os limites do assistente de suporte.", href: "/doc/ai" },
+];
+
 const ORCHESTRATION_STAGES = [
   {
     step: "01",
     id: "checkout",
     title: "Checkout Session",
-    subtitle: "POST /api/v1/checkout/sessions",
+    subtitle: "POST /api/v1/checkout/session",
     badge: "201 Created",
     icon: Terminal,
     description:
-      "Sua aplicação cria uma sessão autenticada com moeda, valor e storeCode. O XPAY retorna a URL hospedada em checkout.xpay.expert.",
+      "O seu servidor envia o valor em unidades mínimas e a moeda. A chave de API identifica a loja. O XPAY retorna a URL hospedada em checkout.xpay.expert.",
     payload: `{
   "success": true,
   "data": {
     "sessionId": "demo_session_1043",
     "checkoutUrl": "https://checkout.xpay.expert/pay/demo_session_1043",
-    "amount": 49.90,
-    "currency": "EUR",
-    "status": "pending"
+    "storeCode": "demo",
+    "reference": "demo_order_1043",
+    "expiresAt": "2026-12-13T23:59:00.000Z"
   }
 }`,
   },
@@ -75,7 +85,6 @@ const ORCHESTRATION_STAGES = [
   "storeCode": "main",
   "idempotencyKey": "demo_order_1043",
   "allowedMethods": ["card"],
-  "riskCheck": "passed",
   "environment": "demo"
 }`,
   },
@@ -104,12 +113,12 @@ const ORCHESTRATION_STAGES = [
     badge: "HMAC-SHA256",
     icon: Webhook,
     description:
-      "Confirmação criptograficamente assinada entregue ao endpoint da sua loja com rastreamento de tentativas e verificação de assinatura.",
+      "Valide o cabeçalho x-xpay-signature sobre o corpo original do evento antes de atualizar o pedido.",
     payload: `{
   "event": "payment.succeeded",
-  "signature": "t=1765084200,v1=8c4f9b...",
-  "transactionId": "tx_01J9X7K2M4",
-  "amount": 49.90,
+  "transaction_id": "demo_tx_1043",
+  "merchant_reference": "demo_order_1043",
+  "amount": 4990,
   "currency": "EUR"
 }`,
   },
@@ -177,7 +186,7 @@ const SECURITY_CONTROLS = [
     code: "SEC-01",
     title: "Cofre Criptografado AES-256-GCM",
     detail:
-      "Chaves de provedores (Stripe e integrações de loja) são armazenadas criptografadas em repouso e jamais retornadas em texto plano pela API.",
+      "Use o cofre de credenciais para proteger as chaves de provedores. Mantenha os segredos no servidor.",
   },
   {
     code: "SEC-02",
@@ -189,11 +198,11 @@ const SECURITY_CONTROLS = [
     code: "SEC-03",
     title: "Assinatura Criptográfica HMAC-SHA256",
     detail:
-      "Webhooks de entrada e saída validam assinaturas criptográficas com comparação em tempo constante para prevenir spoofing e replay.",
+      "Valide o corpo original e a assinatura de cada notificação. Registe os eventos processados para evitar operações duplicadas.",
   },
   {
     code: "SEC-04",
-    title: "Controle de Acesso, Rate Limiting & Rotação",
+    title: "Controle de acesso e limites de requisições",
     detail:
       "Autenticação JWT com perfis ADMIN/MERCHANT, proteção contra força bruta (HTTP 429) e troca obrigatória de senha no primeiro acesso.",
   },
@@ -229,12 +238,12 @@ export default function LandingPage() {
   };
 
   return (
-    <div lang="pt" className="min-h-screen bg-background text-foreground selection:bg-indigo-500/20">
+    <div lang="pt" className="min-h-screen bg-background font-sans text-foreground selection:bg-primary/20">
       {/* Top Architectural Navigation */}
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md">
+        <div className="mx-auto flex h-[68px] w-[91%] max-w-[1296px] items-center justify-between min-[1051px]:w-[87%] lg:h-[78px]">
           <a href="#top" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">
-            <XPayLogo variant="full" size="sm" />
+            <XPayLogo variant="full" size="md" className="max-[380px]:[&>span]:text-lg max-[380px]:[&>img]:w-8" />
           </a>
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Navegação principal">
@@ -242,7 +251,7 @@ export default function LandingPage() {
               <a
                 key={item.label}
                 href={item.href}
-                className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="rounded-md px-2 py-2 text-[13px] font-medium text-foreground/80 transition-colors hover:text-primary xl:px-3 xl:text-sm"
               >
                 {item.label}
               </a>
@@ -262,13 +271,14 @@ export default function LandingPage() {
                 {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </Button>
             )}
-            <Button size="sm" onClick={() => setAppView("login")} className="gap-1.5 bg-[#2b51e0] text-white hover:bg-[#2344bd]">
-              Acessar Console
-              <ArrowRight className="h-3.5 w-3.5" />
+            <Button variant="ghost" onClick={() => setAppView("login")}>Entrar</Button>
+            <Button onClick={() => setAppView("register")} className="h-10 rounded-[10px] px-4 font-semibold">
+              Criar conta <ArrowRight aria-hidden />
             </Button>
           </div>
 
           <div className="flex items-center gap-1 lg:hidden">
+            <Button size="sm" variant="ghost" onClick={() => setAppView("login")}>Entrar</Button>
             {resolvedTheme && (
               <Button
                 variant="ghost"
@@ -304,6 +314,7 @@ export default function LandingPage() {
               className="overflow-hidden border-t border-border bg-card lg:hidden"
             >
               <div className="flex flex-col gap-1 px-4 py-4">
+                <LanguageSwitcher variant="full" />
                 {NAV_ITEMS.map((item) => (
                   <a
                     key={item.label}
@@ -315,12 +326,13 @@ export default function LandingPage() {
                   </a>
                 ))}
                 <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
-                  <Button
+                  <Button onClick={() => setAppView("register")}>Criar conta</Button>
+                  <Button variant="outline"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       setAppView("login");
                     }}
-                    className="bg-[#2b51e0] text-white hover:bg-[#2344bd]"
+
                   >
                     Acessar Console
                   </Button>
@@ -332,20 +344,37 @@ export default function LandingPage() {
       </header>
 
       <main id="top">
-        <PaymentIntelligenceHero onLogin={() => setAppView("login")} />
+        <PaymentIntelligenceHero />
+        <section id="solutions" className="scroll-mt-20 border-b border-border bg-card py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary">Soluções XPAY</p>
+            <h2 lang="en" className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">XPay Solutions For Your Business</h2>
+            <div className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+              {SOLUTIONS.map(({ name, icon: Icon, detail, href }) => (
+                <a key={name} href={href} className="group border-t border-border pt-6 hover:border-primary">
+                  <span className="flex items-center gap-3 text-lg font-semibold">
+                    <Icon size={21} aria-hidden className="text-chart-2" />{name}
+                    <ArrowUpRight aria-hidden size={17} className="ml-auto text-muted-foreground group-hover:text-primary" />
+                  </span>
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{detail}</p>
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {/* Interactive Payment Orchestration Lifecycle */}
         <section id="architecture" className="scroll-mt-16 border-b border-border bg-background py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
                 Arquitetura de orquestração
               </p>
               <h2 className="mt-2 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 Ciclo completo do pagamento, do checkout ao ledger.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Explore um exemplo de ponta a ponta com dados sintéticos para cada etapa.
+                DEMO · Os exemplos usam dados sintéticos. Os estados apresentados são ilustrativos.
               </p>
             </div>
 
@@ -357,15 +386,15 @@ export default function LandingPage() {
                     <TabsTrigger
                       key={stage.id}
                       value={stage.id}
-                      className="group h-auto w-full min-w-0 flex-none items-start justify-start gap-3.5 rounded-lg border border-border bg-card/50 px-4 py-3.5 text-left transition-colors hover:bg-card data-[state=active]:border-indigo-600/50 data-[state=active]:bg-card dark:data-[state=active]:border-indigo-500/50 dark:data-[state=active]:bg-card"
+                      className="group h-auto w-full min-w-0 flex-none items-start justify-start gap-3.5 rounded-lg border border-border bg-card/50 px-4 py-3.5 text-left transition-colors hover:bg-card data-[state=active]:border-primary/50 data-[state=active]:bg-card dark:data-[state=active]:border-primary/50 dark:data-[state=active]:bg-card"
                     >
-                      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted font-mono text-xs font-semibold text-muted-foreground group-data-[state=active]:border-indigo-600/30 group-data-[state=active]:bg-indigo-500/10 group-data-[state=active]:text-indigo-700 dark:group-data-[state=active]:text-indigo-300">
+                      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted font-mono text-xs font-semibold text-muted-foreground group-data-[state=active]:border-primary/30 group-data-[state=active]:bg-primary/10 group-data-[state=active]:text-primary dark:group-data-[state=active]:text-[var(--xpay-champagne)]">
                         {stage.step}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-foreground">{stage.title}</span>
-                          <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-data-[state=active]:text-indigo-600 dark:group-data-[state=active]:text-indigo-300" />
+                          <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-data-[state=active]:text-primary dark:group-data-[state=active]:text-[var(--xpay-champagne)]" />
                         </span>
                         <span className="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground">
                           {stage.subtitle}
@@ -381,7 +410,7 @@ export default function LandingPage() {
                   <div className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-5 py-3">
                       <span className="font-mono text-xs text-foreground">{stage.subtitle}</span>
-                      <span className="rounded border border-indigo-600/25 bg-indigo-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                      <span className="rounded border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-medium text-primary">
                         {stage.badge}
                       </span>
                     </div>
@@ -390,8 +419,8 @@ export default function LandingPage() {
                         <h3 className="text-base font-semibold text-foreground">{stage.title}</h3>
                         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{stage.description}</p>
                       </div>
-                      <div className="mt-6 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-4 focus-visible:ring-2 focus-visible:ring-ring" role="region" aria-label={`Exemplo JSON da etapa ${stage.title}`} tabIndex={0}>
-                        <pre className="font-mono text-xs leading-relaxed text-slate-200"><code>{stage.payload}</code></pre>
+                      <div className="mt-6 overflow-x-auto rounded-lg border border-neutral-800 bg-neutral-950 p-4 focus-visible:ring-2 focus-visible:ring-ring" role="region" aria-label={`Exemplo JSON da etapa ${stage.title}`} tabIndex={0}>
+                        <pre className="font-mono text-xs leading-relaxed text-neutral-200"><code>{stage.payload}</code></pre>
                       </div>
                     </div>
                   </div>
@@ -406,7 +435,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div className="max-w-2xl">
-                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
                   Cobertura de pagamento
                 </p>
                 <h2 className="mt-2 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
@@ -432,7 +461,7 @@ export default function LandingPage() {
                     className="grid grid-cols-1 items-center gap-3 px-5 py-4 sm:grid-cols-12"
                   >
                     <div className="flex items-center gap-3 sm:col-span-6">
-                      <div className="flex h-9 min-w-[68px] items-center justify-center gap-1.5 rounded-md border border-border bg-white px-2.5 dark:bg-slate-900">
+                      <div className="flex h-9 min-w-[68px] items-center justify-center gap-1.5 rounded-md border border-border bg-white px-2.5 dark:bg-neutral-900">
                         <img
                           src={rail.logo}
                           alt={rail.name}
@@ -483,14 +512,14 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
               <div className="lg:col-span-5">
-                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
                   Developers
                 </p>
                 <h2 className="mt-2 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                   Uma API para integrar pagamentos.
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  Integre checkout hospedado, checkout embarcado ou cobrança direta com respostas padronizadas, chaves por loja e documentação completa.
+                  Crie uma sessão de checkout no servidor. O exemplo usa uma chave de teste da loja e 4200 cêntimos de euro. Defina XPAY_API_URL com a base da API, incluindo /api/v1.
                 </p>
 
                 <div className="mt-6 space-y-3 border-t border-border pt-6 text-sm">
@@ -526,8 +555,8 @@ export default function LandingPage() {
               </div>
 
               <div className="lg:col-span-7">
-                <div className="overflow-hidden rounded-lg border border-slate-800 bg-slate-950 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5">
+                <div className="overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 px-4 py-2.5">
                     <div className="flex items-center gap-1">
                       {CODE_LANGS.map((lang) => (
                         <button
@@ -538,8 +567,8 @@ export default function LandingPage() {
                           className={cn(
                             "rounded-md px-2.5 py-1 font-mono text-xs transition-colors",
                             activeLang === lang.id
-                              ? "bg-indigo-500/15 text-emerald-400"
-                              : "text-slate-400 hover:text-slate-200"
+                              ? "bg-primary/15 text-lime-300"
+                              : "text-neutral-400 hover:text-neutral-200"
                           )}
                         >
                           {lang.label}
@@ -549,14 +578,14 @@ export default function LandingPage() {
                     <button
                       type="button"
                       onClick={handleCopySnippet}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 px-2.5 py-1 font-mono text-[11px] text-slate-300 transition hover:border-slate-500 hover:text-white"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-neutral-700 px-2.5 py-1 font-mono text-[11px] text-neutral-300 transition hover:border-neutral-500 hover:text-white"
                     >
-                      {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copied ? <Check className="h-3.5 w-3.5 text-lime-300" /> : <Copy className="h-3.5 w-3.5" />}
                       {copied ? "Copiado" : "Copiar"}
                     </button>
                   </div>
                   <div className="overflow-x-auto p-5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" role="region" aria-label="Exemplo de integração" tabIndex={0}>
-                    <pre className="font-mono text-xs leading-relaxed text-slate-200">
+                    <pre className="font-mono text-xs leading-relaxed text-neutral-200">
                       <code>{currentSnippet}</code>
                     </pre>
                   </div>
@@ -570,7 +599,7 @@ export default function LandingPage() {
         <section id="security" className="scroll-mt-16 border-b border-border bg-card py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
                 Segurança e isolamento
               </p>
               <h2 className="mt-2 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
@@ -582,7 +611,7 @@ export default function LandingPage() {
               {SECURITY_CONTROLS.map((ctrl) => (
                 <div key={ctrl.code} className="bg-card p-6 sm:p-8">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                    <span className="font-mono text-xs font-semibold text-primary">
                       {ctrl.code}
                     </span>
                     <Lock className="h-4 w-4 text-muted-foreground" />
@@ -610,7 +639,7 @@ export default function LandingPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <Button size="lg" onClick={() => setAppView("login")} className="gap-2 bg-[#2b51e0] text-white hover:bg-[#2344bd]">
+                <Button size="lg" onClick={() => setAppView("login")} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
                   Entrar no Console
                   <ArrowRight className="h-4 w-4" />
                 </Button>

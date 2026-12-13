@@ -1,201 +1,99 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { API_DOMAIN } from "@/config/api";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  ExternalLink,
-  KeyRound,
-  MonitorUp,
-  Radio,
-  ShieldCheck,
-  Webhook,
-} from "lucide-react";
-import { CodeBlock, PrintButton } from "@/app/doc/doc-client";
-import { XSymbol } from "@/components/shared/x-symbol";
+import { CodeBlock } from "../doc-client";
+import { DocPage, DocSection, docLink } from "../doc-shell";
 
 export const metadata: Metadata = {
-  title: "XPay Expert Checkout XPay — Hosted & Embedded",
-  description:
-    "Crie CheckoutSessions XPay Expert e integre o checkout por Redirect/Hosted, iframe ou SDK, usando o mesmo core financeiro, Store, routing e webhooks.",
-  alternates: {
-    canonical: "https://xpay.expert/doc/checkout",
-  },
+  title: "Checkout hospedado e incorporado | XPay.Expert",
+  description: "Crie uma sessão de checkout, use a página hospedada ou integre o iframe e o SDK da XPay.",
+  alternates: { canonical: "https://xpay.expert/doc/checkout" },
 };
 
-const createSession = `curl -X POST \\
-  ${API_DOMAIN}/api/v1/checkout/session \\
-  -H "Authorization: Bearer xp_test_xxxxxxxxx" \\
-  -H "Content-Type: application/json" \\
-  -d '{
+const exampleId = "3cb4c392-f084-4778-97cc-a733921c8c6c";
+const createSession = `curl --fail-with-body "${API_DOMAIN}/api/v1/checkout/session" \\
+  -H "Authorization: Bearer $XPAY_API_KEY" \\
+  -H "Idempotency-Key: merchant-order-0184" \\
+  --json '{
     "amount": 2510,
     "currency": "EUR",
-    "reference": "ORDER-PT-2026-0184",
-    "customerEmail": "joao@example.com",
-    "returnUrl": "https://merchant.example/payments/result",
-    "allowedOrigin": "https://merchant.example",
-    "expiresInMinutes": 30,
+    "reference": "ORDER-PT-0184",
     "metadata": {
-      "customerName": "João Martins",
-      "description": "Pedido #0184"
+      "allowedOrigin": "https://merchant.example",
+      "description": "Pedido 0184"
     }
   }'`;
 
 const createResponse = `{
   "success": true,
   "data": {
-    "sessionId": "3cb4c392-f084-4778-97cc-a733921c8c6c",
-    "checkoutUrl": "https://checkout.xpay.expert/pay/3cb4c392-f084-4778-97cc-a733921c8c6c",
-    "embedUrl": "https://checkout.xpay.expert/embed/3cb4c392-f084-4778-97cc-a733921c8c6c",
-    "expiresAt": "2026-09-08T03:20:27.233Z"
+    "sessionId": "${exampleId}",
+    "checkoutUrl": "https://checkout.xpay.expert/pay/${exampleId}",
+    "storeCode": "demo",
+    "reference": "ORDER-PT-0184",
+    "expiresAt": "2030-01-01T12:30:00.000Z",
+    "paymentMethods": [{ "code": "card", "label": "Cartão", "provider": "stripe_platform" }]
   }
 }`;
 
-const sdkExample = `<script src="https://checkout.xpay.expert/xpay.js"></script>
+const iframe = `<iframe
+  id="xpay-checkout"
+  title="Checkout do pedido"
+  src="https://checkout.xpay.expert/embed/${exampleId}?parent_origin=https%3A%2F%2Fmerchant.example"
+  allow="payment"
+  referrerpolicy="strict-origin-when-cross-origin"
+  style="width: 100%; min-height: 720px; border: 0"
+></iframe>
 <script>
-  XPay Expert.open({
-    sessionId: "3cb4c392-f084-4778-97cc-a733921c8c6c",
-    theme: "light",
-    closeOnBackdrop: true,
-    onSuccess: function () {
-      // UX only. Confirm the order on your backend/webhook.
-      console.log("Checkout reported success");
-    },
-    onClose: function (reason) {
-      console.log("Checkout closed", reason);
-    }
+  const checkout = document.querySelector("#xpay-checkout");
+  window.addEventListener("message", ({ origin, source, data }) => {
+    if (origin !== "https://checkout.xpay.expert") return;
+    if (source !== checkout.contentWindow || data?.type !== "XPAY_STATUS") return;
+    if (data.status === "SUCCESS") window.location.assign("/orders/0184");
   });
 </script>`;
 
-const iframeExample = `<iframe
-  src="https://checkout.xpay.expert/embed/3cb4c392-f084-4778-97cc-a733921c8c6c?parent_origin=https%3A%2F%2Fmerchant.example"
-  title="XPay Expert Checkout"
-  allow="payment *"
-  referrerpolicy="strict-origin-when-cross-origin"
-  style="width:100%;height:760px;border:0"
-></iframe>`;
-
-function Panel({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">{children}</div>;
-}
+const sdk = `<button id="pay" type="button">Pagar pedido</button>
+<script src="https://checkout.xpay.expert/xpay.js"></script>
+<script>
+  document.querySelector("#pay").addEventListener("click", () => {
+    window.XPay.open({
+      sessionId: "${exampleId}",
+      theme: "light",
+      onSuccess() { window.location.assign("/orders/0184"); },
+      onClose(reason) { console.info("Checkout fechado", reason); }
+    });
+  });
+</script>`;
 
 export default function CheckoutDocsPage() {
   return (
-    <main className="min-h-screen bg-[#070b12] text-slate-100 selection:bg-cyan-500/30">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_20%_0%,rgba(8,145,178,0.16),transparent_32%),radial-gradient(circle_at_85%_12%,rgba(37,99,235,0.09),transparent_28%)]" />
+    <DocPage path="/doc/checkout" title="Checkout hospedado e incorporado" description="O servidor cria a sessão e define o total. Use o URL devolvido pela API para abrir o checkout ou incorpore o mesmo fluxo com o iframe ou o SDK.">
+      <DocSection id="criar" title="Crie a sessão no servidor">
+        <p><code>POST /api/v1/checkout/session</code> usa a chave da loja. Envie <code>amount</code> na menor unidade da moeda, com mínimo de 50 unidades, e <code>currency</code>, cujo padrão é EUR. <code>reference</code>, <code>customerEmail</code> e <code>metadata</code> são opcionais. Use metadados próprios para exibição pública. Quem tem o link pode consultar a sessão.</p>
+        <CodeBlock label="cURL" code={createSession} />
+        <CodeBlock label="Resposta HTTP 201" code={createResponse} />
+        <p>Uma sessão nova expira após 30 minutos. Com <code>Idempotency-Key</code>, a API pode reutilizar uma sessão pendente ou em processamento da mesma loja e referência durante a validade. Preserve a chave, a referência, o montante, a moeda e o e-mail quando repetir a operação. Uma divergência de montante, moeda ou e-mail devolve <code>409 CHECKOUT_SESSION_CONFLICT</code>.</p>
+      </DocSection>
 
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#070b12]/88 backdrop-blur-xl print:hidden">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 lg:px-8">
-          <Link href="/doc" className="flex items-center gap-2.5">
-            <XSymbol className="h-8 w-8" />
-            <div><p className="text-sm font-semibold text-white">XPay Expert</p><p className="text-[10px] uppercase tracking-[0.18em] text-slate-500">Checkout Developer Docs</p></div>
-          </Link>
-          <div className="flex items-center gap-2">
-            <a href={API_DOMAIN + "/api/health"} target="_blank" rel="noreferrer" className="hidden items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs font-medium text-emerald-300 sm:inline-flex"><Radio className="h-3.5 w-3.5" /> API Status</a>
-            <PrintButton />
-          </div>
-        </div>
-      </header>
+      <DocSection id="incorporar" title="Abra ou incorpore o checkout">
+        <p>Para a versão hospedada, redirecione o comprador para <code>data.checkoutUrl</code>. Para a versão incorporada, use a rota <code>/embed/&#123;sessionId&#125;</code> no domínio do checkout. Defina a origem HTTPS completa da sua página em <code>metadata.allowedOrigin</code>. Quando informado, <code>parent_origin</code> deve corresponder a essa origem, incluindo porta quando aplicável.</p>
+        <CodeBlock label="Iframe e evento para a interface" code={iframe} />
+        <p>O SDK publica <code>window.XPay.open()</code> com <code>sessionId</code>, tema opcional, <code>onSuccess</code> e <code>onClose</code>. O callback de sucesso pode levar o comprador à página que consulta o seu servidor.</p>
+        <CodeBlock label="Modal do SDK" code={sdk} />
+      </DocSection>
 
-      <div className="relative mx-auto max-w-7xl px-5 py-12 lg:px-8 lg:py-16">
-        <section className="grid gap-8 border-b border-white/10 pb-14 lg:grid-cols-[1.2fr_.8fr] lg:items-end">
-          <div>
-            <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">HOSTED E2E CERTIFIED</span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-slate-300">EMBED ROUTE ACTIVE</span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-slate-300">SDK 1.0</span>
-            </div>
-            <h1 className="mt-6 max-w-4xl text-4xl font-semibold tracking-[-0.04em] text-white sm:text-6xl">Checkout XPay<span className="block text-cyan-400">Hosted, iframe ou SDK</span></h1>
-            <p className="mt-6 max-w-3xl text-base leading-8 text-slate-400 sm:text-lg">O Merchant cria uma CheckoutSession no seu backend. A XPay Expert devolve uma URL Hosted e uma URL Embedded, ambas ligadas à mesma Store, routing, GatewayVault, Transaction, ledger e webhooks.</p>
-          </div>
-          <Panel>
-            <div className="flex items-center gap-2 text-sm font-medium text-white"><CheckCircle2 className="h-4 w-4 text-emerald-300" /> Fluxo certificado</div>
-            <p className="mt-3 text-xs leading-6 text-slate-400">CheckoutSession → MB WAY → shared GatewayVault → signed webhook → Transaction succeeded → WalletMovement.</p>
-          </Panel>
-        </section>
+      <DocSection id="confirmar" title="Consulte o estado da sessão">
+        <CodeBlock label="Consulta" code={`GET ${API_DOMAIN}/api/v1/checkout/session/{sessionId}`} />
+        <p>O campo <code>data.amount</code> da consulta vem em unidades principais, por exemplo <code>25.1</code> para €25,10. Confirme <code>data.status</code>, valor, moeda e referência no servidor antes de entregar o pedido. <code>pending</code> e <code>processing</code> indicam que falta confirmação.</p>
+        <p>Para o iframe, os tipos <code>XPAY_STATUS</code> e <code>XPAYMENTS_STATUS</code> transmitem <code>SUCCESS</code>, <code>CANCELLED</code> ou <code>CLOSED</code>. Escolha um dos tipos para evitar tratar a mesma atualização duas vezes e verifique o domínio e a janela remetente. Consulte também o <Link href="/doc/s2s#webhooks" className={docLink}>webhook assinado</Link>.</p>
+        <p>O nome, o logótipo, a cor e o tema vêm da loja. Configure o URL de sucesso na loja ou use <code>metadata.returnUrl</code> como alternativa na versão hospedada. Use a lista de métodos devolvida pela sessão para orientar a apresentação.</p>
+      </DocSection>
 
-        <div className="space-y-14 py-14">
-          <section>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">01 · Criar sessão</p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">POST /api/v1/checkout/session</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-400">A chamada é server-side e usa a API Key da Store. O <code className="text-cyan-200">amount</code> é enviado na menor unidade monetária.</p>
-            <div className="mt-6 grid gap-5 lg:grid-cols-2">
-              <div><p className="mb-2 text-xs font-semibold text-slate-300">Request</p><CodeBlock code={createSession} /></div>
-              <div><p className="mb-2 text-xs font-semibold text-slate-300">201 Created</p><CodeBlock code={createResponse} /></div>
-            </div>
-          </section>
-
-          <section className="border-t border-white/10 pt-12">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">02 · Abrir checkout</p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">Escolha Hosted ou Embedded</h2>
-            <div className="mt-6 grid gap-5 lg:grid-cols-2">
-              <Panel>
-                <div className="flex items-center gap-2 font-medium text-white"><ExternalLink className="h-4 w-4 text-cyan-300" /> Hosted / Redirect</div>
-                <p className="mt-3 text-sm leading-6 text-slate-400">Redirecione o browser para o <code className="text-cyan-200">checkoutUrl</code>. É a integração mais simples e a superfície Hosted está certificada E2E.</p>
-                <CodeBlock code={`window.location.href = checkoutUrl;`} />
-              </Panel>
-              <Panel>
-                <div className="flex items-center gap-2 font-medium text-white"><MonitorUp className="h-4 w-4 text-cyan-300" /> Embedded / iframe</div>
-                <p className="mt-3 text-sm leading-6 text-slate-400">Use <code className="text-cyan-200">embedUrl</code> ou o helper SDK. Configure <code className="text-cyan-200">allowedOrigin</code> ao criar a sessão.</p>
-                <CodeBlock code={iframeExample} />
-              </Panel>
-            </div>
-          </section>
-
-          <section className="border-t border-white/10 pt-12">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">03 · SDK</p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">Modal XPay Expert</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-400">O SDK atual expõe <code className="text-cyan-200">window.XPay Expert.open()</code>. O callback de sucesso serve para UX; o backend do Merchant deve continuar a confirmar o pedido por webhook/Transaction.</p>
-            <div className="mt-6"><CodeBlock code={sdkExample} /></div>
-          </section>
-
-          <section className="border-t border-white/10 pt-12">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">04 · Estado</p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">Consultar CheckoutSession</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-400">A página Checkout acompanha o estado, mas o Merchant também pode consultar a sessão pelo backend.</p>
-            <div className="mt-6"><CodeBlock code={`GET ${API_DOMAIN}/api/v1/checkout/session/{sessionId}`} /></div>
-            <div className="mt-5"><CodeBlock code={`{
-  "success": true,
-  "data": {
-    "sessionId": "...",
-    "storeName": "Merchant Display Name",
-    "amount": 25.1,
-    "currency": "EUR",
-    "status": "succeeded",
-    "transactionId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-    "paymentMethods": [
-      { "code": "mb_way", "label": "MB WAY" },
-      { "code": "card", "label": "Cartão" }
-    ]
-  }
-}`} /></div>
-          </section>
-
-          <section className="border-t border-white/10 pt-12">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">05 · Confirmação</p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">O browser não é a fonte financeira</h2>
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
-              <Panel><Webhook className="h-5 w-5 text-emerald-300" /><p className="mt-3 text-sm font-medium text-white">Webhook Merchant</p><p className="mt-2 text-xs leading-5 text-slate-400">Método recomendado para atualizar o pedido no backend.</p></Panel>
-              <Panel><ShieldCheck className="h-5 w-5 text-emerald-300" /><p className="mt-3 text-sm font-medium text-white">Transaction succeeded</p><p className="mt-2 text-xs leading-5 text-slate-400">Estado financeiro persistido pela XPay Expert.</p></Panel>
-              <Panel><KeyRound className="h-5 w-5 text-emerald-300" /><p className="mt-3 text-sm font-medium text-white">API Key server-side</p><p className="mt-2 text-xs leading-5 text-slate-400">Nunca coloque xp_test_/xp_live_ no browser ou no bundle frontend.</p></Panel>
-            </div>
-            <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-400/10 p-5 text-sm leading-6 text-amber-100">
-              <strong>Importante:</strong> retorno ao <code>returnUrl</code>, callback <code>onSuccess</code>, fecho do modal, <code>requires_action</code> ou redirect não substituem confirmação financeira no backend.
-            </div>
-          </section>
-
-          <section className="border-t border-white/10 pt-12">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">06 · Personalização</p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">Branding vem da Store</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-400">O Checkout pode receber nome público, logo, cor principal, tema, locale e auto-return configurados na Store. O nome interno da Store não precisa ser exibido ao comprador.</p>
-          </section>
-        </div>
-
-        <footer className="flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <Link href="/doc" className="inline-flex items-center gap-2 text-slate-400 hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> Developer Docs</Link>
-          <Link href="/doc/s2s" className="text-slate-400 hover:text-white">Ver API S2S →</Link>
-        </footer>
-      </div>
-    </main>
+      <DocSection id="links" title="Links de pagamento">
+        <p>Quando o ambiente de integração expõe a funcionalidade, <code>GET</code>, <code>POST /api/v1/payment-links</code> e <code>PATCH /api/v1/payment-links/&#123;id&#125;</code> usam JWT para gerir links da loja. Um link dinâmico tem valor fixo, expiração e uma utilização. Um link reutilizável pode ter valor fixo ou intervalo validado pelo servidor.</p>
+        <p><code>GET /api/v1/payment-links/&#123;code&#125;</code> devolve o descritor público. <code>POST /api/v1/payment-links/&#123;code&#125;/redeem</code> exige <code>Idempotency-Key</code> e devolve <code>sessionId</code> e <code>expiresAt</code>. Envie <code>amountMinor</code> para links de valor variável. Use o URL público devolvido pela gestão do link para abrir o fluxo pronto.</p>
+      </DocSection>
+    </DocPage>
   );
 }

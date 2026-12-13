@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ShieldCheck,
@@ -10,10 +11,8 @@ import {
   Server,
   Search,
   RefreshCw,
-  DollarSign,
   TrendingUp,
   Receipt,
-  CheckCircle2,
   AlertTriangle,
   Lock,
   ArrowLeft,
@@ -29,6 +28,7 @@ import { useUi } from "@/stores/ui";
 import { xpApi } from "@/lib/api/xpApi";
 import { API_DOMAIN } from "@/config/api";
 import { XPayLogo } from "@/components/brand/XPayLogo";
+import { useAdminHealthSnapshot } from "@/components/admin/admin-health";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,16 +61,6 @@ import {
 import { toast } from "sonner";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import type { AdminMerchant } from "@/types";
-
-interface LiveHealthResponse {
-  status?: string;
-  uptime?: number;
-  timestamp?: string;
-  version?: string;
-  environment?: string;
-  database?: { status?: string; latencyMs?: number };
-  latencyMs?: number;
-}
 
 interface AdminTxRow {
   id: string;
@@ -135,14 +125,8 @@ function asArray<T>(input: unknown, keys: string[]): T[] {
   return [];
 }
 
-function numVal(obj: Record<string, unknown> | undefined, ...keys: string[]): number {
-  if (!obj) return 0;
-  for (const k of keys) {
-    const v = obj[k];
-    if (typeof v === "number" && !Number.isNaN(v)) return v;
-    if (typeof v === "string" && v.trim() !== "" && !Number.isNaN(Number(v))) return Number(v);
-  }
-  return 0;
+function metricCount(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? formatNumber(value) : "—";
 }
 
 function StatusPill({ status }: { status?: string }) {
@@ -162,6 +146,7 @@ function StatusPill({ status }: { status?: string }) {
 }
 
 export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
+  const router = useRouter();
   const user = useAuth((s) => s.user);
   const authenticated = useAuth((s) => s.authenticated);
   const setAppView = useUi((s) => s.setAppView);
@@ -175,8 +160,7 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
   const isAdmin =
     authenticated &&
     !!user &&
-    (user.role?.toLowerCase() === "admin" ||
-      user.email?.toLowerCase() === "admin@xpay.expert");
+    user.role?.toLowerCase() === "admin";
 
   const overviewQuery = useQuery({
     queryKey: ["admin", "console", "overview"],
@@ -213,18 +197,7 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
     enabled: isAdmin,
   });
 
-  const liveHealthQuery = useQuery({
-    queryKey: ["admin", "console", "live-health"],
-    queryFn: async (): Promise<LiveHealthResponse> => {
-      const t0 = performance.now();
-      const res = await fetch(`${API_DOMAIN}/api/health`, { cache: "no-store" });
-      const latencyMs = Math.round(performance.now() - t0);
-      const json = await res.json();
-      return { ...(json?.data ?? json), latencyMs };
-    },
-    enabled: isAdmin,
-    refetchInterval: 30_000,
-  });
+  const liveHealthQuery = useAdminHealthSnapshot(isAdmin);
 
   const merchantStatusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: AdminMerchant["status"] }) =>
@@ -238,7 +211,7 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
 
   const refreshAll = () => {
     qc.invalidateQueries({ queryKey: ["admin", "console"] });
-    toast.info("Atualizando dados da plataforma...");
+    void liveHealthQuery.refetch();
   };
 
   // Role Guard
@@ -263,7 +236,7 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
               variant="outline"
               onClick={() => {
                 if (standalone) {
-                  window.location.href = "/";
+                  router.push("/");
                 } else {
                   setAppView(authenticated ? "merchant" : "login");
                 }
@@ -302,19 +275,6 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
     "data",
   ]);
 
-  const totalVolume =
-    numVal(overview, "totalVolume", "globalVolume", "volume", "grossVolume") ||
-    transactions.reduce((acc, tx) => acc + (Number(tx.amount) || 0), 0);
-  const totalFees = numVal(overview, "totalFees", "feesEarned", "platformFees", "revenue");
-  const merchantsCount =
-    numVal(overview, "totalMerchants", "merchantsCount", "activeMerchants") ||
-    merchants.length;
-  const transactionsCount =
-    numVal(txCounts, "total") ||
-    numVal(overview, "transactionsCount", "totalTransactions", "transactions") ||
-    transactions.length;
-  const pendingSettlementAmt = numVal(pendingSettlements, "amount");
-
   const filteredMerchants = merchants.filter((m) => {
     if (!merchantSearch.trim()) return true;
     const q = merchantSearch.toLowerCase();
@@ -326,10 +286,7 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
   });
 
   const health = liveHealthQuery.data;
-  const isOnline =
-    (health?.status || "").toUpperCase() === "ONLINE" ||
-    (health?.status || "").toLowerCase() === "ok" ||
-    (health?.status || "").toLowerCase() === "operational";
+  const isOnline = health?.status === "ONLINE";
 
   return (
     <div className="flex flex-col gap-6">
@@ -340,11 +297,11 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                XPay Expert Admin Console
+                Command Center
               </h1>
               <Badge
                 variant="outline"
-                className="border-emerald-500/30 bg-emerald-500/10 text-[11px] font-semibold text-emerald-700 dark:text-lime-400"
+                className="border-(--xpay-gold)/30 bg-(--xpay-gold)/10 text-[11px] font-semibold text-(--chart-2)"
               >
                 <ShieldCheck className="mr-1 h-3 w-3" />
                 ADMIN
@@ -361,7 +318,7 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
               variant="outline"
               size="sm"
               onClick={() => {
-                window.location.href = "/";
+                router.push("/");
               }}
               className="gap-1.5"
             >
@@ -376,29 +333,16 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
         </div>
       </div>
 
-      {/* Live Infrastructure Banner */}
+      {/* Infrastructure snapshot */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-xs">
         <div className="flex items-center gap-3">
-          <span className="relative flex h-2.5 w-2.5">
-            <span
-              className={cn(
-                "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
-                isOnline ? "bg-emerald-500" : "bg-amber-500"
-              )}
-            />
-            <span
-              className={cn(
-                "relative inline-flex h-2.5 w-2.5 rounded-full",
-                isOnline ? "bg-emerald-500" : "bg-amber-500"
-              )}
-            />
-          </span>
+          <span aria-hidden="true" className={cn("size-2.5 rounded-full", isOnline ? "bg-primary" : "bg-muted-foreground")} />
           <div className="text-xs">
             <span className="font-semibold text-foreground">
               API Core ({API_DOMAIN}):{" "}
             </span>
             <span className={isOnline ? "font-medium text-emerald-600 dark:text-lime-400" : "text-amber-600"}>
-              {liveHealthQuery.isLoading ? "Verificando..." : health?.status || "Online"}
+              {liveHealthQuery.isLoading ? "Verificando…" : health?.status || "Sem leitura"}
             </span>
           </div>
         </div>
@@ -409,9 +353,9 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
               DB: {health.database.status}
             </Badge>
           )}
-          {typeof health?.latencyMs === "number" && (
+          {typeof health?.database?.latencyMs === "number" && (
             <Badge variant="secondary" className="font-mono text-[11px] font-normal">
-              {health.latencyMs}ms
+              {health.database.latencyMs} ms
             </Badge>
           )}
         </div>
@@ -421,28 +365,26 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           {
-            label: "Volume Global",
-            value: formatCurrency(totalVolume, "EUR"),
-            sub: "Processado na plataforma",
-            icon: DollarSign,
+            label: "Pagamentos concluídos",
+            value: metricCount(txCounts.succeeded),
+            sub: "Transações com status concluído",
+            icon: Receipt,
           },
           {
-            label: "Taxas & Receita",
-            value: formatCurrency(totalFees, "EUR"),
-            sub: pendingSettlementAmt > 0
-              ? `${formatCurrency(pendingSettlementAmt, "EUR")} em liquidação pendente`
-              : "Fees líquidos acumulados",
+            label: "Liquidações pendentes",
+            value: metricCount(pendingSettlements.count),
+            sub: "Movimentos aguardando liberação",
             icon: TrendingUp,
           },
           {
             label: "Merchants Ativos",
-            value: formatNumber(merchantsCount),
-            sub: `${merchants.filter((m) => (m.status || "").toLowerCase() === "active").length} ativos`,
+            value: metricCount(overview.activeMerchants),
+            sub: "Contas ativas na plataforma",
             icon: Building2,
           },
           {
             label: "Transações Globais",
-            value: formatNumber(transactionsCount),
+            value: metricCount(txCounts.total),
             sub: "Todos os gateways",
             icon: Receipt,
           },
@@ -451,7 +393,7 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
-                {overviewQuery.isLoading && merchantsQuery.isLoading ? (
+                {overviewQuery.isLoading ? (
                   <Skeleton className="mt-2 h-7 w-28" />
                 ) : (
                   <p className="mt-1.5 text-2xl font-bold tracking-tight text-foreground">
@@ -460,7 +402,7 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
                 )}
                 <p className="mt-1 text-[11px] text-muted-foreground">{kpi.sub}</p>
               </div>
-              <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-lime-400">
+              <div className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
                 <kpi.icon className="h-4 w-4" />
               </div>
             </div>
@@ -821,34 +763,34 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
                 <div className="flex items-center gap-2">
                   <Globe2 className="h-4 w-4 text-emerald-600 dark:text-lime-400" />
                   <h3 className="text-sm font-semibold text-foreground">
-                    Live System Health (`/api/health`)
+                    Saúde da API
                   </h3>
                 </div>
-                <StatusPill status={isOnline ? "ONLINE" : health?.status || "checking"} />
+                <StatusPill status={health?.status} />
               </div>
               <dl className="grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-lg border border-border bg-muted/40 p-3">
                   <dt className="text-muted-foreground">Endpoint</dt>
                   <dd className="mt-1 truncate font-mono font-medium text-foreground">
-                    {API_DOMAIN}/api/health
+                    {API_DOMAIN}/api/v1/admin/health
                   </dd>
                 </div>
                 <div className="rounded-lg border border-border bg-muted/40 p-3">
                   <dt className="text-muted-foreground">Database</dt>
                   <dd className="mt-1 font-semibold text-foreground">
-                    {health?.database?.status || "up"}
+                    {health?.database?.status || "—"}
                   </dd>
                 </div>
                 <div className="rounded-lg border border-border bg-muted/40 p-3">
                   <dt className="text-muted-foreground">Latência</dt>
                   <dd className="mt-1 font-mono font-semibold text-foreground">
-                    {typeof health?.latencyMs === "number" ? `${health.latencyMs} ms` : "—"}
+                    {typeof health?.database?.latencyMs === "number" ? `${health.database.latencyMs} ms` : "—"}
                   </dd>
                 </div>
                 <div className="rounded-lg border border-border bg-muted/40 p-3">
-                  <dt className="text-muted-foreground">Versão / Ambiente</dt>
+                  <dt className="text-muted-foreground">Consulta</dt>
                   <dd className="mt-1 font-mono font-medium text-foreground">
-                    {health?.version || health?.environment || "production"}
+                    {health?.timestamp ? new Date(health.timestamp).toLocaleTimeString() : "—"}
                   </dd>
                 </div>
               </dl>
@@ -868,13 +810,7 @@ export function AdminConsole({ standalone = false }: { standalone?: boolean }) {
                 <Skeleton className="h-24 w-full" />
               ) : gateways.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-2 font-medium text-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    Stripe Live & PIX Orquestrados
-                  </div>
-                  <p className="mt-1">
-                    Chaves sensíveis permanecem criptografadas no backend e nunca são expostas em texto plano.
-                  </p>
+                  {gatewaysQuery.isError ? "Não foi possível carregar os gateways." : "Nenhuma configuração de gateway encontrada."}
                 </div>
               ) : (
                 <div className="space-y-2.5">

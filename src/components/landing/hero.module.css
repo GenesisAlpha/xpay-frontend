@@ -1,0 +1,89 @@
+.hero {
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 70% 30%, #15200e 0%, transparent 49%), #060a08;
+  color: var(--xpay-ivory);
+  border-bottom: 1px solid #2b322a;
+  padding-bottom: clamp(40px, 5vw, 90px);
+}
+.scene, .panel { position: relative; width: min(87%, 1296px); margin-inline: auto; }
+.scene { display: flex; align-items: center; padding: clamp(54px, 5vw, 88px) 0 clamp(82px, 7vw, 128px); }
+.copy { position: relative; z-index: 1; }
+.eyebrow {
+  display: flex; align-items: center; gap: 14px; font-size: clamp(10px, .8vw, 13px); color: var(--xpay-champagne);
+  text-transform: uppercase; letter-spacing: .22em; font-weight: 600; margin-bottom: clamp(20px, 1.65vw, 32px);
+}
+.eyebrow::before { content: ""; width: 38px; height: 1px; background: linear-gradient(90deg, #876619, #ffe89f); }
+.title {
+  font-size: clamp(60px, 6.5vw, 101px); font-weight: 670; letter-spacing: -.064em; line-height: .98;
+}
+.title span {
+  display: block; width: fit-content; padding-right: .06em;
+  background: linear-gradient(174deg, #fff5c8 12%, #ffdf89 46%, #d69d31 75%, #ffdf88 94%);
+  color: transparent; background-clip: text;
+}
+.title span:last-child { background-image: linear-gradient(170deg, #dcff74, var(--xpay-lime) 55%, #88c900); }
+.lead { max-width: 26em; margin-top: 24px; color: #c2cac3; font-size: clamp(16px, 1.26vw, 19px); line-height: 1.55; text-wrap: pretty; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 29px; }
+.controls a {
+  display: inline-flex; justify-content: center; align-items: center; gap: 10px;
+  font-size: 15px; font-weight: 580; min-height: 50px; padding: 0 24px; border-radius: 10px;
+  border: 1px solid #71776b; background: #111611d9; transition: border-color .2s, background-color .2s;
+}
+.controls a:first-child {
+  color: var(--xpay-obsidian); background: var(--xpay-lime); border-color: #c6ff49;
+  box-shadow: inset 0 2px 3px #e7ff8a99, 0 4px 24px #a8f0001a;
+}
+.controls a:hover { border-color: var(--xpay-lime); background-color: #273025; }
+.controls a:first-child:hover { background-color: #c2ff39; }
+.visual {
+  pointer-events: none; position: absolute; width: 80%; aspect-ratio: 4/3;
+  left: 34%; top: 49%; transform: translateY(-50%);
+}
+.globe {
+  position: absolute; inset: 0; width: 100%; height: auto;
+  mask-image: radial-gradient(ellipse at 55% 45%, black 42%, transparent 69%);
+}
+.mark {
+  position: absolute; width: 46%; left: 29.5%; top: 30%; height: auto;
+  filter: drop-shadow(0 20px 14px #000c) drop-shadow(0 0 34px #050700);
+}
+.reflection {
+  position: absolute; width: 56%; left: 25%; top: 71%; height: 7%;
+  background: radial-gradient(ellipse closest-side, #ffefacc9, #e1a82a55 20%, transparent 97%);
+  transform: scaleY(.34);
+}
+.stream {
+  position: absolute; width: 100vw; left: 50%; transform: translateX(-50%);
+  height: 35%; bottom: -26px; pointer-events: none; mask-image: linear-gradient(black 85%, transparent);
+}
+.pause {
+  position: absolute; display: grid; place-items: center; right: 0; bottom: 23px;
+  width: 36px; height: 36px; border-radius: 50%; background: #080c09d9; color: #e4e6d9; border: 1px solid #cbd5b64d;
+}
+.pause:hover { border-color: var(--xpay-lime); }
+.panel::before { content: ""; position: absolute; left: 18%; right: 18%; height: 1px; background: linear-gradient(90deg, transparent, #e2bb4c, #fff8ca, #c7e957, transparent); }
+@media (prefers-reduced-motion: reduce) { .pause { display: none; } }
+@media (max-width: 1050px) {
+  .scene, .panel { width: 91%; }
+  .lead { max-width: min(22em, 42vw); }
+  .visual { width: 83%; top: 46%; }
+  .controls a { padding: 0 16px; font-size: 14px; }
+}
+@media (max-width: 760px) {
+  .scene { flex-direction: column; padding: 38px 0 0; }
+  .visual { order: 2; width: min(128%, 625px); position: relative; transform: none; margin: -1.5% 0 -12% -8%; left: auto; top: auto; }
+  .copy { text-align: center; }
+  .eyebrow, .controls { justify-content: center; }
+  .eyebrow { gap: 8px; font-size: clamp(8px, 2.3vw, 11px); }
+  .eyebrow::before, .eyebrow::after { content: ""; width: 22px; height: 1px; background: var(--xpay-gold); }
+  .title { font-size: clamp(47px, 13.7vw, 75px); }
+  .title span { margin: auto; }
+  .lead { max-width: 23em; margin: 18px auto 0; font-size: 15px; text-wrap: balance; }
+  .controls { margin-top: 22px; gap: 9px; }
+  .controls a { padding: 0 13px; min-height: 46px; font-size: 13px; gap: 7px; }
+  .stream { height: 20%; bottom: -10px; }
+  .pause { bottom: 14px; }
+}
+@media (max-width: 360px) { .controls a { padding: 0 9px; font-size: 12px; } }
+@media (forced-colors: active) { .title span { color: CanvasText; } }

@@ -248,7 +248,7 @@ export function StorePaymentMethodsPanel({
       vnextApi.paymentMethods.update(store.id, methodId, { enabled }),
     onSuccess: (data, variables) => {
       qc.setQueryData(["store-payment-methods", store.id], data);
-      toast.success(`${variables.methodId} ${variables.enabled ? "ativado" : "desativado"} no provider`);
+      toast.success(`${variables.methodId} ${variables.enabled ? "configurado" : "desativado"} nas regras da Store`);
     },
     onError: (error: { message?: string }) => {
       toast.error(error?.message || "Não foi possível atualizar o método de pagamento");
@@ -268,7 +268,7 @@ export function StorePaymentMethodsPanel({
     },
     onSuccess: ({ data, enabled, changed }) => {
       qc.setQueryData(["store-payment-methods", store.id], data);
-      toast.success(enabled ? `${changed} métodos enviados para ON` : `${changed} métodos enviados para OFF`);
+      toast.success(enabled ? `${changed} métodos configurados na Store` : `${changed} métodos desativados na Store`);
     },
     onError: (error: { message?: string }) => {
       toast.error(error?.message || "A operação em massa não foi concluída");
@@ -376,38 +376,35 @@ function PaymentMethodsControl({
             <div className="flex flex-wrap items-center gap-2">
               <Settings2 className="h-4 w-4 text-primary" />
               <h3 className={embedded ? "text-sm font-semibold" : "text-base font-semibold"}>Payment Methods</h3>
-              <Badge variant="outline" className="border-violet-500/30 bg-violet-500/10 text-violet-300">STRIPE</Badge>
-              <Badge variant="outline" className={data.livemode ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : ""}>
-                {data.livemode ? "LIVE" : "TEST"}
-              </Badge>
+              <Badge variant="outline" className="border-(--xpay-gold)/30 text-(--chart-2)">Regras da Store</Badge>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Ative ou desative métodos no provider. O card “Mais opções” do Checkout usa esta elegibilidade dinâmica.
+              Configure quais métodos o checkout pode considerar para a Store.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => bulkMutation.mutate(true)} disabled={busy}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Ativar todos</Button>
-            <Button size="sm" variant="outline" onClick={refetch} disabled={isFetching || busy}>
+            <Button size="sm" onClick={() => bulkMutation.mutate(true)} disabled={busy}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Configurar todos</Button>
+            <Button size="sm" variant="outline" onClick={refetch} disabled={isFetching || busy} aria-label="Atualizar métodos">
               {isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             </Button>
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
-          <Metric label="Ativos" value={active} tone="text-emerald-300" />
-          <Metric label="Desativados" value={disabled} tone="text-zinc-300" />
-          <Metric label="Indisponíveis" value={unavailable} tone="text-rose-300" />
+          <Metric label="Configurados" value={active} tone="text-primary" />
+          <Metric label="Desativados" value={disabled} tone="text-foreground" />
+          <Metric label="Bloqueados" value={unavailable} tone="text-destructive" />
         </div>
 
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pesquisar card, BLIK, MB WAY, PayPal..." className="pl-9" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Pesquisar métodos de pagamento" placeholder="Pesquisar métodos" className="pl-9" />
           </div>
           <div className="flex flex-wrap gap-1.5">
             {(["ALL", "ACTIVE", "DISABLED", "UNAVAILABLE"] as FilterState[]).map((value) => (
               <Button key={value} size="sm" variant={filter === value ? "default" : "outline"} onClick={() => setFilter(value)}>
-                {value === "ALL" ? "Todos" : value === "ACTIVE" ? "Ativos" : value === "DISABLED" ? "Desativados" : "Indisponíveis"}
+                {value === "ALL" ? "Todos" : value === "ACTIVE" ? "Configurados" : value === "DISABLED" ? "Desativados" : "Bloqueados"}
               </Button>
             ))}
           </div>
@@ -427,16 +424,16 @@ function PaymentMethodsControl({
                     </div>
                     <code className="mt-1 block truncate text-[10px] text-muted-foreground">{method.id}</code>
                   </div>
-                  <Badge variant="outline" className={statusTone(method.status)}>{method.status}</Badge>
+                  <Badge variant="outline" className={statusTone(method.status)}>{method.enabled ? "Configurado" : method.editable ? "Desativado" : "Bloqueado"}</Badge>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/50 pt-3">
                   <div>
                     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{method.category}</p>
-                    <p className="mt-0.5 text-[10px] text-muted-foreground">available={method.available ? "true" : "false"}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <Switch
+                      aria-label={method.label}
                       checked={method.enabled}
                       disabled={!method.editable || pending || bulkMutation.isPending}
                       onCheckedChange={(checked) => mutation.mutate({ methodId: method.id, enabled: checked })}
@@ -454,7 +451,7 @@ function PaymentMethodsControl({
         )}
 
         <p className="text-[10px] leading-5 text-muted-foreground">
-          {store.storeCode} · Preferência no provider não garante elegibilidade em todos os países/moedas. O Stripe Payment Element filtra os métodos aplicáveis no momento do pagamento.
+          {store.storeCode} · A disponibilidade depende do gateway, da moeda e das condições do pagamento.
         </p>
       </div>
     </Card>
@@ -484,7 +481,7 @@ export default function PaymentMethodsVNextPage() {
   if (isError) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Payment Methods" description="Métodos de pagamento ativos, desativados e indisponíveis por Store." />
+        <PageHeader title="Métodos de pagamento" description="Regras do checkout por Store." />
         <ErrorState message="Não foi possível carregar o Store Control Plane." onRetry={() => refetch()} />
       </div>
     );
@@ -493,8 +490,8 @@ export default function PaymentMethodsVNextPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Payment Methods"
-        description="Checkout Branding + métodos de pagamento configurados no provider por Store."
+        title="Métodos de pagamento"
+        description="Identidade do checkout e métodos configurados por Store."
         actions={
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => refetch()}>
             <RefreshCw className="h-3.5 w-3.5" /> Atualizar Stores
@@ -517,7 +514,7 @@ export default function PaymentMethodsVNextPage() {
               <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-border/60 pb-4">
                 <div>
                   <div className="flex items-center gap-2"><CreditCard className="h-4 w-4 text-primary" /><h2 className="text-sm font-semibold">{store.name}</h2></div>
-                  <p className="mt-1 font-mono text-[10px] text-muted-foreground">{store.storeCode} · {store.integration.provider?.accountRef ?? "—"}</p>
+                  <p className="mt-1 font-mono text-[10px] text-muted-foreground">{store.storeCode}</p>
                 </div>
                 <div className="flex gap-1.5"><Badge variant="outline">{store.integration.processingMode ?? "UNSET"}</Badge><Badge variant="outline">{store.integration.activationState ?? "—"}</Badge></div>
               </div>

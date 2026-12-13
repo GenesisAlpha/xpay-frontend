@@ -293,7 +293,7 @@ export function WebChatWidget() {
             className="mb-3 flex h-[540px] max-h-[82vh] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-slate-950/15 dark:shadow-black/50"
           >
             {/* Header */}
-            <div className="relative flex items-center justify-between border-b border-border bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950 px-4 py-3.5 text-white">
+            <div className="relative flex items-center justify-between border-b border-border bg-gradient-to-r from-[#111715] via-[#111715] to-[#163a20] px-4 py-3.5 text-white">
               <div className="flex items-center gap-2.5">
                 <XPayLogo variant="icon" size="sm" theme="dark" />
                 <div>
@@ -507,7 +507,7 @@ export function WebChatWidget() {
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Fechar chat de suporte" : "Abrir chat de suporte XPay Expert"}
         className={cn(
-          "group relative flex h-13 items-center gap-2.5 rounded-full border border-emerald-500/30 bg-slate-900 px-4 text-white shadow-xl shadow-emerald-950/25 transition hover:border-lime-400/60 hover:bg-slate-800 dark:border-lime-400/35",
+          "group relative flex h-12 w-12 justify-center gap-2.5 rounded-full border border-lime-500/30 bg-[#111715] sm:w-auto sm:px-4 text-white shadow-xl shadow-emerald-950/25 transition hover:border-lime-400/60 hover:bg-[#273428] dark:border-lime-400/35",
           open && "w-13 justify-center px-0"
         )}
       >
@@ -519,13 +519,13 @@ export function WebChatWidget() {
           )}
           {!open && (
             <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime-400 opacity-75" />
+              <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-lime-400 opacity-75" />
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-lime-400" />
             </span>
           )}
         </span>
         {!open && (
-          <span className="pr-1 text-xs font-semibold tracking-tight">
+          <span className="hidden pr-1 text-xs font-semibold tracking-tight sm:block">
             Suporte
           </span>
         )}

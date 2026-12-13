@@ -25,7 +25,6 @@ import type {
   Invoice,
   KycReview,
   Paginated,
-  PaymentLink,
   Product,
   RiskProfile,
   Store,
@@ -60,16 +59,27 @@ import type {
 
 // ---- Auth ----
 
-function normalizeUserRole(rawRole?: string | null, email?: string | null): "admin" | "merchant" {
-  const r = (rawRole || "").trim().toLowerCase();
-  const e = (email || "").trim().toLowerCase();
-  if (r === "admin" || r === "superadmin" || r === "super_admin" || e === "admin@xpay.expert") {
+type AuthMerchant = AuthEnvelope["data"]["merchant"];
+
+function normalizeUserRole(role?: string): "admin" | "merchant" {
+  const value = role?.trim().toLowerCase();
+  if (value === "admin" || value === "superadmin" || value === "super_admin") {
     return "admin";
   }
   return "merchant";
 }
 
-function mapEnvelopeToSession(envelope: AuthEnvelope, email: string): AuthSession {
+function mapMerchantToUser(merchant: AuthMerchant, fallbackEmail = ""): User {
+  return {
+    ...merchant,
+    email: merchant.email || fallbackEmail,
+    role: normalizeUserRole(merchant.role),
+    merchantId: merchant.id,
+    mustChangePassword: Boolean(merchant.mustChangePassword),
+  };
+}
+
+function mapEnvelopeToSession(envelope: AuthEnvelope, email = ""): AuthSession {
   if (!envelope.success || !envelope.data) {
     throw {
       message: envelope.error?.message || "Authentication failed.",
@@ -78,20 +88,11 @@ function mapEnvelopeToSession(envelope: AuthEnvelope, email: string): AuthSessio
     };
   }
   const { token, merchant } = envelope.data;
-  const resolvedEmail = merchant.email || email;
-  const user: User = {
-    id: merchant.id,
-    name: merchant.name,
-    email: resolvedEmail,
-    role: normalizeUserRole(merchant.role, resolvedEmail),
-    merchantId: merchant.id,
-    mustChangePassword: Boolean(merchant.mustChangePassword),
-  };
   return {
     accessToken: token,
     refreshToken: token, // v3.1 doesn't issue a separate refresh token yet
     expiresAt: Date.now() + 1000 * 60 * 60 * 8,
-    user,
+    user: mapMerchantToUser(merchant, email),
   };
 }
 
@@ -119,19 +120,17 @@ export const auth = {
   reset: (token: string, password: string) =>
     request<{ success: boolean; message?: string }>({ url: "auth/reset", method: "POST", data: { token, password } }),
   me: async (): Promise<User> => {
-    const raw = await requestData<User & { role?: string; mustChangePassword?: boolean }>({ url: "auth/me", method: "GET" });
-    return {
-      ...raw,
-      role: normalizeUserRole(raw?.role, raw?.email),
-      mustChangePassword: Boolean(raw?.mustChangePassword),
-    };
+    const payload = await requestData<AuthMerchant | { merchant: AuthMerchant }>({ url: "auth/me", method: "GET" });
+    return mapMerchantToUser("merchant" in payload ? payload.merchant : payload);
   },
-  changePassword: (currentPassword: string, newPassword: string) =>
-    requestData<{ ok?: boolean; message?: string }>({
+  changePassword: async (currentPassword: string, newPassword: string): Promise<AuthSession> => {
+    const envelope = await request<AuthEnvelope>({
       url: "auth/change-password",
       method: "POST",
       data: { currentPassword, newPassword },
-    }),
+    });
+    return mapEnvelopeToSession(envelope);
+  },
   logout: () =>
     request<{ success: boolean }>({ url: "auth/logout", method: "POST" }).catch(() => {}),
 };
@@ -139,7 +138,11 @@ export const auth = {
 // ---- Analytics (v3.1: GET /analytics/overview) ----
 export const analytics = {
   /** GET analytics/overview — returns { wallet, transactions, recentTransactions } */
-  overview: () => requestData<AnalyticsOverview>({ url: "analytics/overview", method: "GET" }),
+  overview: (currency?: string) => requestData<AnalyticsOverview>({
+    url: "analytics/overview",
+    method: "GET",
+    params: currency ? { currency } : undefined,
+  }),
 };
 
 // ---- Transactions (v3.1: GET /transactions with ?page&limit&status&gateway&currency&reference) ----
@@ -223,8 +226,52 @@ export const stores = {
   },
 };
 
+export type ManagedPaymentLink = {
+  id: string;
+  storeId: string;
+  storeName: string;
+  name: string;
+  description: string | null;
+  externalReference: string | null;
+  kind: "fixed" | "dynamic";
+  currency: string;
+  fractionDigits: number;
+  amountMinor: number | null;
+  minAmountMinor: number | null;
+  maxAmountMinor: number | null;
+  url: string;
+  status: "active" | "inactive" | "expired" | "exhausted" | "unavailable";
+  active: boolean;
+  maxUses: number | null;
+  uses: number;
+  conversions: number;
+  expiresAt: string | null;
+  createdAt: string;
+};
+
+export type CreatePaymentLink = {
+  storeId: string;
+  name: string;
+  description?: string;
+  externalReference?: string;
+  kind: "fixed" | "dynamic";
+  currency: string;
+  amountMinor?: number;
+  minAmountMinor?: number;
+  maxAmountMinor?: number;
+  maxUses?: number;
+  expiresAt?: string;
+};
+
 export const paymentLinks = {
-  list: () => requestData<PaymentLink[]>({ url: "payment-links", method: "GET" }),
+  list: (page: number) => requestData<{ items: ManagedPaymentLink[]; page: number; limit: number; total: number }>({
+    url: "payment-links",
+    method: "GET",
+    params: { page },
+  }),
+  create: (data: CreatePaymentLink) => requestData<ManagedPaymentLink>({ url: "payment-links", method: "POST", data }),
+  update: (id: string, data: { name?: string; description?: string; active?: boolean }) =>
+    requestData<ManagedPaymentLink>({ url: `payment-links/${id}`, method: "PATCH", data }),
 };
 
 export const invoices = {
@@ -366,16 +413,31 @@ export const finance = {
 };
 
 // ---- Payout Requests (v1) ----
+type PayoutRequestWire = Omit<PayoutRequest, "status"> & { status: string };
+
+function normalizePayoutRequest(value: PayoutRequestWire): PayoutRequest {
+  const status = value.status.toLowerCase();
+  if (status === "pending_manager") return { ...value, status: "under_review" };
+  if (status === "canceled") return { ...value, status: "cancelled" };
+  if (status === "draft" || status === "requested" || status === "under_review"
+    || status === "rejected" || status === "cancelled" || status === "stale" || status === "confirmed") {
+    return { ...value, status };
+  }
+  return { ...value, status: "stale" };
+}
+
 export const payoutRequests = {
   /** GET payout-requests/funding-options?storeId=&currency= */
   fundingOptions: (storeId: string, currency = "EUR") =>
     requestData<PayoutFundingOptionsResponse>({ url: "payout-requests/funding-options", method: "GET", params: { storeId, currency } }),
   /** GET payout-requests */
-  list: () =>
-    requestData<PayoutRequestsResponse>({ url: "payout-requests", method: "GET" }),
+  list: async (): Promise<PayoutRequestsResponse> => {
+    const value = await requestData<{ items: PayoutRequestWire[] }>({ url: "payout-requests", method: "GET" });
+    return { items: (value.items ?? []).map(normalizePayoutRequest) };
+  },
   /** POST payout-requests */
   create: (payload: CreatePayoutRequestPayload) =>
-    requestData<PayoutRequest>({ url: "payout-requests", method: "POST", data: payload }),
+    requestData<PayoutRequestWire>({ url: "payout-requests", method: "POST", data: payload }).then(normalizePayoutRequest),
   /** PATCH payout-requests/:id */
   update: (id: string, payload: UpdatePayoutRequestPayload) =>
     requestData<PayoutRequest>({ url: `payout-requests/${id}`, method: "PATCH", data: payload }),
@@ -384,7 +446,7 @@ export const payoutRequests = {
     requestData<{ ok: boolean }>({ url: `payout-requests/${id}`, method: "DELETE" }),
   /** POST payout-requests/:id/request-manager */
   requestManager: (id: string, expectedVersion: number) =>
-    requestData<PayoutRequest>({ url: `payout-requests/${id}/request-manager`, method: "POST", data: { expectedVersion } }),
+    requestData<PayoutRequestWire>({ url: `payout-requests/${id}/request-manager`, method: "POST", data: { expectedVersion } }).then(normalizePayoutRequest),
   /** POST payout-requests/:id/preview-confirmation */
   previewConfirmation: (id: string, expectedVersion: number) =>
     requestData<PayoutConfirmationPreview>({ url: `payout-requests/${id}/preview-confirmation`, method: "POST", data: { expectedVersion } }),

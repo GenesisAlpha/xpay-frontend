@@ -1,422 +1,288 @@
 "use client";
 
-import * as React from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { type SubmitHandler, useForm } from "react-hook-form";
+import { ArrowLeft, ArrowRight, Building2, LockKeyhole, Mail, UserRound } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/stores/auth";
 import { useUi } from "@/stores/ui";
-import { z } from "zod";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { toast } from "sonner";
-import {
-  ArrowRight, ArrowLeft, Mail, Lock, Eye, EyeOff, ShieldCheck, Zap, Globe2,
-  Loader2, User as UserIcon, Building2,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Separator } from "@/components/ui/separator";
-import { useT } from "@/lib/i18n";
-import { LanguageSwitcher } from "@/components/shared/language-switcher";
-import { XPayLogo } from "@/components/brand/XPayLogo";
+import { useI18n, useT } from "@/lib/i18n";
 import { xpApi } from "@/lib/api/xpApi";
 import { cn } from "@/lib/utils";
+import type { ApiError } from "@/types";
+import { AuthFrame } from "./auth-frame";
+import { AuthFeedback, AuthField, AuthHeading, AuthPanel, AuthSubmit, authLink } from "./auth-form-controls";
 
-// ---- Schemas ----
-const loginSchema = z.object({
-  email: z.string().email("Enter a valid email"),
-  password: z.string().min(6, "Min 6 characters"),
-  remember: z.boolean().optional(),
-});
-type LoginValues = z.infer<typeof loginSchema>;
+type LoginValues = { email: string; password: string; remember: boolean };
+type RegisterValues = { name: string; companyName: string; email: string; password: string; confirmation: string; terms: boolean };
+type ResetValues = { password: string; confirmation: string };
 
-const registerSchema = z.object({
-  name: z.string().min(2, "Enter your full name"),
-  email: z.string().email("Enter a valid email"),
-  password: z.string().min(8, "Min 8 characters"),
-  companyName: z.string().min(2, "Enter your organization name"),
-  terms: z.literal(true, {
-    message: "You must accept the terms",
-  }),
-});
-type RegisterValues = z.infer<typeof registerSchema>;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const bcryptByteLimit = 72;
 
-type AuthMode = "login" | "register";
+function approvedDocumentUrl(value: string | undefined) {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+  } catch {}
+  return undefined;
+}
 
-function BrandedPanel() {
+const termsUrl = approvedDocumentUrl(process.env.NEXT_PUBLIC_XPAY_TERMS_URL);
+const privacyUrl = approvedDocumentUrl(process.env.NEXT_PUBLIC_XPAY_PRIVACY_URL);
+
+function SignIn() {
   const t = useT();
+  const login = useAuth((state) => state.login);
+  const setAppView = useUi((state) => state.setAppView);
+  const [failure, setFailure] = useState<string>();
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginValues>({
+    defaultValues: { email: "", password: "", remember: false },
+  });
+
+  const submit: SubmitHandler<LoginValues> = async ({ email, password, remember }) => {
+    setFailure(undefined);
+    try {
+      const user = await login(email.trim(), password, remember);
+      setAppView(user.role === "admin" ? "admin" : "merchant");
+    } catch (error) {
+      setFailure(t((error as ApiError)?.status === 401 ? "auth.signinFailedDesc" : "auth.requestFailed"));
+    }
+  };
+
   return (
-    <div className="relative hidden overflow-hidden border-r border-border bg-card lg:flex lg:w-1/2">
-      <div className="absolute inset-0 bg-grid opacity-50" />
-      <div className="relative z-10 flex flex-col justify-between p-12">
-        <div className="flex items-center gap-2.5">
-          <XPayLogo variant="full" size="md" />
-        </div>
-        <div className="max-w-md">
-          <motion.h2
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="text-balance text-4xl font-semibold leading-tight tracking-tight"
-          >
-            {t("auth.brandedTitle")}{" "}
-            <span className="bg-gradient-to-r from-primary to-emerald-400 bg-clip-text text-transparent">
-              {t("auth.brandedAccent")}
-            </span>
-          </motion.h2>
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            className="mt-4 text-muted-foreground"
-          >
-            {t("auth.brandedSubtitle")}
-          </motion.p>
-          <div className="mt-8 flex flex-col gap-3">
-            {[
-              { icon: Zap, text: t("auth.feature1") },
-              { icon: Globe2, text: t("auth.feature2") },
-              { icon: ShieldCheck, text: t("auth.feature3") },
-            ].map((f, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.2 + i * 0.1 }}
-                className="flex items-center gap-3 text-sm text-muted-foreground"
-              >
-                <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <f.icon className="h-4 w-4" />
-                </div>
-                {f.text}
-              </motion.div>
-            ))}
-          </div>
-        </div>
-        <div className="flex items-center gap-6 text-xs text-muted-foreground">
-          <span>© 2026 XPay Expert</span>
-          <span>·</span>
-          <span>Security</span>
-          <span>·</span>
-          <span>Privacy</span>
-        </div>
-      </div>
-    </div>
+    <>
+      <AuthHeading title={t("auth.loginTitle")} description={t("auth.loginSubtitle")} />
+      <form onSubmit={handleSubmit(submit)} noValidate>
+        <fieldset disabled={isSubmitting} className="space-y-4">
+          <AuthField label={t("auth.email")} icon={Mail} type="email" autoComplete="username" error={errors.email?.message}
+            {...register("email", { required: t("auth.emailInvalid"), validate: (value) => emailPattern.test(value.trim()) || t("auth.emailInvalid") })} />
+          <AuthField label={t("auth.password")} icon={LockKeyhole} type="password" autoComplete="current-password" error={errors.password?.message}
+            action={<button type="button" onClick={() => setAppView("forgot")} className={authLink}>{t("auth.forgot")}</button>}
+            {...register("password", { required: t("auth.passwordRequired") })} />
+          <label className="flex items-start gap-2.5 text-sm text-[var(--auth-muted)]">
+            <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--auth-lime)]" {...register("remember")} />
+            {t("auth.keepSignedIn")}
+          </label>
+          {failure && <AuthFeedback>{failure}</AuthFeedback>}
+          <AuthSubmit pending={isSubmitting}><span>{t("auth.signinBtn")}</span><ArrowRight aria-hidden="true" /></AuthSubmit>
+        </fieldset>
+      </form>
+    </>
   );
 }
 
-/** Segmented toggle between Sign in / Create account */
-function ModeToggle({ mode, onChange }: { mode: AuthMode; onChange: (m: AuthMode) => void }) {
+function Registration() {
   const t = useT();
+  const registerAccount = useAuth((state) => state.register);
+  const setAppView = useUi((state) => state.setAppView);
+  const [stage, setStage] = useState<1 | 2>(1);
+  const [failure, setFailure] = useState<string>();
+  const title = useRef<HTMLHeadingElement>(null);
+  const changedStage = useRef(false);
+  const { register, handleSubmit, trigger, getValues, formState: { errors, isSubmitting } } = useForm<RegisterValues>({
+    defaultValues: { name: "", companyName: "", email: "", password: "", confirmation: "", terms: false },
+  });
+
+  useEffect(() => {
+    if (changedStage.current) title.current?.focus();
+  }, [stage]);
+
+  async function continueRegistration(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!await trigger(["name", "companyName", "email"], { shouldFocus: true })) return;
+    changedStage.current = true;
+    setStage(2);
+  }
+
+  const submit: SubmitHandler<RegisterValues> = async ({ name, email, password, companyName }) => {
+    setFailure(undefined);
+    try {
+      await registerAccount({ name: name.trim(), email: email.trim().toLowerCase(), password, companyName: companyName.trim() });
+      setAppView("merchant");
+    } catch {
+      setFailure(t("auth.registerFailedDesc"));
+    }
+  };
+
   return (
-    <div className="relative grid grid-cols-2 rounded-lg border border-border/60 bg-muted/40 p-1">
-      {(["login", "register"] as AuthMode[]).map((m) => (
-        <button
-          key={m}
-          type="button"
-          onClick={() => onChange(m)}
-          className={cn(
-            "relative z-10 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-            mode === m ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          {mode === m && (
-            <motion.div
-              layoutId="auth-mode-pill"
-              className="absolute inset-0 -z-10 rounded-md bg-primary shadow-sm"
-              transition={{ type: "spring", stiffness: 400, damping: 32 }}
-            />
-          )}
-          {m === "login" ? t("auth.tabLogin") : t("auth.tabRegister")}
-        </button>
-      ))}
-    </div>
+    <>
+      <ol aria-label={t("auth.signupSteps")} className="mb-6 grid grid-cols-2 gap-3">
+        {[{ number: 1, label: t("auth.signupDetails") }, { number: 2, label: t("auth.signupSecurity") }].map(({ number, label }) => (
+          <li key={number} aria-current={stage === number ? "step" : undefined}
+            className={cn("border-t-2 pt-2 text-xs font-medium", stage === number ? "border-[var(--auth-lime)] text-[var(--auth-ink)]" : "border-[var(--auth-hairline)] text-[var(--auth-muted)]")}>{label}</li>
+        ))}
+      </ol>
+      {stage === 1 ? (
+        <>
+          <AuthHeading titleRef={title} title={t("auth.registerTitle")} description={t("auth.signupIntro")} />
+          <form onSubmit={continueRegistration} noValidate className="space-y-4">
+            <AuthField label={t("auth.fullName")} icon={UserRound} autoComplete="name" error={errors.name?.message}
+              {...register("name", { validate: (value) => value.trim().length >= 2 || t("auth.nameRequired"), maxLength: { value: 100, message: t("auth.valueTooLong") } })} />
+            <AuthField label={t("auth.companyName")} icon={Building2} autoComplete="organization" error={errors.companyName?.message}
+              {...register("companyName", { validate: (value) => value.trim().length >= 2 || t("auth.companyRequired"), maxLength: { value: 120, message: t("auth.valueTooLong") } })} />
+            <AuthField label={t("auth.email")} icon={Mail} type="email" autoComplete="email" error={errors.email?.message}
+              {...register("email", { validate: (value) => emailPattern.test(value.trim()) || t("auth.emailInvalid") })} />
+            <AuthSubmit>{t("auth.continue")}<ArrowRight aria-hidden="true" /></AuthSubmit>
+          </form>
+        </>
+      ) : (
+        <>
+          <AuthHeading titleRef={title} title={t("auth.signupSecurityTitle")} description={t("auth.signupSecurityIntro")} />
+          <form onSubmit={handleSubmit(submit)} noValidate>
+            <fieldset disabled={isSubmitting} className="space-y-4">
+              <AuthField label={t("auth.password")} icon={LockKeyhole} type="password" autoComplete="new-password" error={errors.password?.message}
+                {...register("password", { validate: (value) => value.length >= 8 && new TextEncoder().encode(value).length <= bcryptByteLimit || t("auth.passwordRange") })} />
+              <AuthField label={t("auth.confirmPassword")} icon={LockKeyhole} type="password" autoComplete="new-password" error={errors.confirmation?.message}
+                {...register("confirmation", { validate: (value) => value === getValues("password") || t("auth.passwordMismatch") })} />
+              <div className="rounded-lg border border-[var(--auth-hairline)] bg-[#0d130f] p-3">
+                <label className="flex items-start gap-2.5 text-sm text-[var(--auth-ink)]">
+                  <input
+                    type="checkbox"
+                    aria-invalid={Boolean(errors.terms)}
+                    aria-describedby={errors.terms ? "auth-terms-error" : undefined}
+                    className="mt-0.5 size-4 shrink-0 accent-[var(--auth-lime)]"
+                    {...register("terms", { required: t("auth.termsRequired") })}
+                  />
+                  {t("auth.termsAgreement")}
+                </label>
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 ps-6">
+                  {termsUrl && <a href={termsUrl} target="_blank" rel="noreferrer" className={authLink}>{t("auth.terms")}</a>}
+                  {privacyUrl && <a href={privacyUrl} target="_blank" rel="noreferrer" className={authLink}>{t("auth.privacy")}</a>}
+                  {(!termsUrl || !privacyUrl) && <a href="/support" target="_blank" rel="noreferrer" className={authLink}>{t("auth.requestTerms")}</a>}
+                </div>
+                {errors.terms && <p id="auth-terms-error" role="alert" className="mt-2 ps-6 text-xs text-rose-200">{errors.terms.message}</p>}
+              </div>
+              {failure && <AuthFeedback>{failure}</AuthFeedback>}
+              <AuthSubmit pending={isSubmitting}>{t("auth.createAccount")}<ArrowRight aria-hidden="true" /></AuthSubmit>
+              <Button type="button" variant="ghost" onClick={() => setStage(1)} className="h-10 w-full text-[var(--auth-muted)] hover:bg-[#212d24] hover:text-[var(--auth-ink)]">
+                <ArrowLeft aria-hidden="true" />{t("auth.editDetails")}
+              </Button>
+            </fieldset>
+          </form>
+        </>
+      )}
+    </>
+  );
+}
+
+function ForgotPassword() {
+  const t = useT();
+  const setAppView = useUi((state) => state.setAppView);
+  const [sent, setSent] = useState(false);
+  const [failure, setFailure] = useState(false);
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<{ email: string }>({ defaultValues: { email: "" } });
+
+  async function submit({ email }: { email: string }) {
+    setFailure(false);
+    try {
+      await xpApi.auth.forgot(email.trim());
+      setSent(true);
+    } catch {
+      setFailure(true);
+    }
+  }
+
+  return (
+    <>
+      <AuthHeading title={t("auth.forgotTitle")} description={t("auth.forgotIntro")} />
+      {sent ? (
+        <AuthFeedback tone="success">{t("auth.forgotNeutral")}</AuthFeedback>
+      ) : (
+        <form onSubmit={handleSubmit(submit)} noValidate>
+          <fieldset disabled={isSubmitting} className="space-y-4">
+            <AuthField label={t("auth.email")} icon={Mail} type="email" autoComplete="email" error={errors.email?.message}
+              {...register("email", { validate: (value) => emailPattern.test(value.trim()) || t("auth.emailInvalid") })} />
+            {failure && <AuthFeedback>{t("auth.requestFailed")}</AuthFeedback>}
+            <AuthSubmit pending={isSubmitting}>{t("auth.forgotBtn")}<ArrowRight aria-hidden="true" /></AuthSubmit>
+          </fieldset>
+        </form>
+      )}
+      <button type="button" className={cn(authLink, "mt-5")} onClick={() => setAppView("login")}><ArrowLeft aria-hidden="true" className="size-4" />{t("auth.backSignin")}</button>
+    </>
   );
 }
 
 export function AuthScreen() {
-  const { appView, setAppView } = useUi();
-  const login = useAuth((s) => s.login);
-  const register = useAuth((s) => s.register);
   const t = useT();
-  const [mode, setMode] = React.useState<AuthMode>("login");
-  const [showPwd, setShowPwd] = React.useState(false);
-  const [loading, setLoading] = React.useState(false);
+  const appView = useUi((state) => state.appView);
+  const setAppView = useUi((state) => state.setAppView);
 
-  const loginForm = useForm<LoginValues>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
+  return (
+    <AuthFrame onHome={() => setAppView("landing")}>
+      <AuthPanel>
+        {appView === "forgot" ? (
+          <ForgotPassword />
+        ) : (
+          <>
+            <div role="group" aria-label={t("auth.accessMode")} className="mb-6 grid grid-cols-2 gap-1 rounded-lg border border-[var(--auth-hairline)] bg-[#0c110e] p-1">
+              {(["login", "register"] as const).map((view) => (
+                <button key={view} type="button" aria-pressed={view === appView} onClick={() => setAppView(view)}
+                  className="min-h-9 rounded-md px-2 text-sm font-medium text-[var(--auth-muted)] hover:text-[var(--auth-ink)] aria-pressed:bg-[#29382c] aria-pressed:text-[var(--auth-ink)]">
+                  {t(view === "login" ? "auth.tabLogin" : "auth.tabRegister")}
+                </button>
+              ))}
+            </div>
+            {appView === "register" ? <Registration /> : <SignIn />}
+          </>
+        )}
+      </AuthPanel>
+    </AuthFrame>
+  );
+}
+
+export function ResetPasswordScreen({ token }: { token: string | null }) {
+  const t = useT();
+  const [updated, setUpdated] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const [invalidLink, setInvalidLink] = useState(!token);
+  const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } = useForm<ResetValues>({
+    defaultValues: { password: "", confirmation: "" },
   });
-  const registerForm = useForm<RegisterValues>({
-    resolver: zodResolver(registerSchema),
-    defaultValues: { name: "", email: "", password: "", companyName: "", terms: false as unknown as true },
-  });
 
-  const isForgot = appView === "forgot";
-  const isReset = appView === "reset";
+  useEffect(() => { useI18n.getState().detect(); }, []);
 
-  async function onLogin(values: LoginValues) {
-    setLoading(true);
+  async function submit({ password }: ResetValues) {
+    if (!token) return;
+    setFailure(undefined);
     try {
-      const user = await login(values.email, values.password, values.remember ?? false);
-      toast.success(`${t("auth.welcomeBack")}, ${user.name.split(" ")[0]}`);
-      setAppView(user.role === "admin" ? "admin" : "merchant");
-    } catch {
-      toast.error(t("auth.signinFailed"), { description: t("auth.signinFailedDesc") });
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function onRegister(values: RegisterValues) {
-    setLoading(true);
-    try {
-      const user = await register({
-        name: values.name,
-        email: values.email,
-        password: values.password,
-        companyName: values.companyName,
-      });
-      toast.success(t("auth.registerSuccess"), { description: t("auth.registerSuccessDesc") });
-      setAppView(user.role === "admin" ? "admin" : "merchant");
-    } catch {
-      toast.error(t("auth.registerFailed"), { description: t("auth.registerFailedDesc") });
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function onForgot(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const token = (formData.get("token") as string) || "";
-    const password = (formData.get("password") as string) || "";
-    const emailAddr = (formData.get("email") as string) || "";
-    setLoading(true);
-    try {
-      if (isReset) {
-        await xpApi.auth.reset(token, password); // email field carries the reset token
+      await xpApi.auth.reset(token, password);
+      setUpdated(true);
+    } catch (error) {
+      if ((error as ApiError)?.code === "RESET_TOKEN_INVALID_OR_EXPIRED") {
+        setInvalidLink(true);
       } else {
-        await xpApi.auth.forgot(emailAddr);
+        setFailure(t("auth.requestFailed"));
       }
-      toast.success(t("auth.resetSent"), { description: t("auth.resetSentDesc") });
-      setAppView("login");
-    } catch {
-      toast.error(t("auth.signinFailed"), { description: t("auth.signinFailedDesc") });
-    } finally {
-      setLoading(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <BrandedPanel />
-      <div className="flex w-full items-center justify-center px-6 py-12 lg:w-1/2">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="w-full max-w-sm"
-        >
-          {/* Mobile logo */}
-          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <XPayLogo variant="full" size="sm" />
-          </div>
-
-          <div className="mb-6 flex items-center justify-between">
-            <button
-              onClick={() => setAppView("landing")}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> {t("auth.backHome")}
-            </button>
-            <LanguageSwitcher />
-          </div>
-
-          {/* Forgot / Reset screens */}
-          {(isForgot || isReset) && (
-            <>
-              <h1 className="text-2xl font-semibold tracking-tight">
-                {isForgot ? t("auth.forgotTitle") : t("auth.resetTitle")}
-              </h1>
-              <p className="mt-1.5 text-sm text-muted-foreground">
-                {isForgot ? t("auth.forgotSubtitle") : t("auth.resetSubtitle")}
-              </p>
-              <form onSubmit={onForgot} className="mt-8 flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium">{t("auth.email")}</label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input name={isReset ? "token" : "email"} className="pl-9" type={isReset ? "text" : "email"} placeholder={isReset ? "Reset token" : "you@company.com"} autoComplete={isReset ? "off" : "email"} required />
-                  </div>
-                </div>
-                {isReset && (
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-medium">{t("auth.password")}</label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input name="password" className="px-9" type="password" placeholder="••••••••" autoComplete="new-password" required />
-                    </div>
-                  </div>
-                )}
-                <Button type="submit" disabled={loading} className="h-10 gap-1.5">
-                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <>{isForgot ? t("auth.forgotBtn") : t("auth.resetBtn")} <ArrowRight className="h-4 w-4" /></>}
-                </Button>
-              </form>
-              <button onClick={() => setAppView("login")} className="mt-6 flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground">
-                <ArrowLeft className="h-3.5 w-3.5" /> {t("auth.backSignin")}
-              </button>
-            </>
-          )}
-
-          {/* Login / Register screens */}
-          {!isForgot && !isReset && (
-            <>
-              <ModeToggle mode={mode} onChange={setMode} />
-
-              <div className="mt-6 overflow-hidden">
-                <AnimatePresence mode="wait" initial={false}>
-                  {mode === "login" ? (
-                    <motion.div
-                      key="login"
-                      initial={{ opacity: 0, x: -24 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -24 }}
-                      transition={{ duration: 0.28, ease: "easeOut" }}
-                    >
-                      <h1 className="text-2xl font-semibold tracking-tight">{t("auth.loginTitle")}</h1>
-                      <p className="mt-1.5 text-sm text-muted-foreground">{t("auth.loginSubtitle")}</p>
-
-                      <form onSubmit={loginForm.handleSubmit(onLogin)} className="mt-6 flex flex-col gap-4">
-                        <Field id="login-email" label={t("auth.email")} error={loginForm.formState.errors.email?.message}>
-                          <div className="relative">
-                            <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input id="login-email" className="pl-9" type="email" placeholder="you@company.com" autoComplete="email" {...loginForm.register("email")} />
-                          </div>
-                        </Field>
-                        <Field
-                          id="login-password"
-                          label={t("auth.password")}
-                          error={loginForm.formState.errors.password?.message}
-                          action={
-                            <button type="button" onClick={() => setAppView("forgot")} className="text-xs text-primary transition hover:underline">
-                              {t("auth.forgot")}
-                            </button>
-                          }
-                        >
-                          <PasswordInput id="login-password" show={showPwd} onToggle={() => setShowPwd((s) => !s)} autoComplete="current-password" {...loginForm.register("password")} />
-                        </Field>
-                        <div className="flex items-center gap-2">
-                          <Checkbox id="remember" defaultChecked onCheckedChange={(v) => loginForm.setValue("remember", v === true)} />
-                          <label htmlFor="remember" className="text-xs text-muted-foreground">{t("auth.remember")}</label>
-                        </div>
-                        <Button type="submit" disabled={loading} className="mt-1 h-10 gap-1.5">
-                          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <>{t("auth.signinBtn")} <ArrowRight className="h-4 w-4" /></>}
-                        </Button>
-                      </form>
-
-                      <p className="mt-6 text-center text-xs text-muted-foreground">
-                        {t("auth.noAccount")}{" "}
-                        <button onClick={() => setMode("register")} className="text-primary transition hover:underline">
-                          {t("auth.createAccountLink")}
-                        </button>
-                      </p>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="register"
-                      initial={{ opacity: 0, x: 24 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 24 }}
-                      transition={{ duration: 0.28, ease: "easeOut" }}
-                    >
-                      <h1 className="text-2xl font-semibold tracking-tight">{t("auth.registerTitle")}</h1>
-                      <p className="mt-1.5 text-sm text-muted-foreground">{t("auth.registerSubtitle")}</p>
-
-                      <form onSubmit={registerForm.handleSubmit(onRegister)} className="mt-6 flex flex-col gap-4">
-                        <Field id="register-name" label={t("auth.fullName")} error={registerForm.formState.errors.name?.message}>
-                          <div className="relative">
-                            <UserIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input id="register-name" className="pl-9" autoComplete="name" placeholder={t("auth.fullNamePlaceholder")} {...registerForm.register("name")} />
-                          </div>
-                        </Field>
-                        <Field id="register-email" label={t("auth.email")} error={registerForm.formState.errors.email?.message}>
-                          <div className="relative">
-                            <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input id="register-email" className="pl-9" type="email" placeholder="you@company.com" autoComplete="email" {...registerForm.register("email")} />
-                          </div>
-                        </Field>
-                        <Field id="register-organization" label={t("auth.companyName")} error={registerForm.formState.errors.companyName?.message}>
-                          <div className="relative">
-                            <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input id="register-organization" className="pl-9" autoComplete="organization" placeholder={t("auth.companyPlaceholder")} {...registerForm.register("companyName")} />
-                          </div>
-                        </Field>
-                        <Field id="register-password" label={t("auth.password")} error={registerForm.formState.errors.password?.message}>
-                          <PasswordInput id="register-password" show={showPwd} onToggle={() => setShowPwd((s) => !s)} autoComplete="new-password" {...registerForm.register("password")} />
-                        </Field>
-                        <div className="flex items-start gap-2">
-                          <Checkbox id="terms" onCheckedChange={(v) => { if (v === true) registerForm.setValue("terms", true); }} />
-                          <label htmlFor="terms" className="text-xs leading-relaxed text-muted-foreground">
-                            I agree to the <a href="#" onClick={(e) => e.preventDefault()} className="text-primary hover:underline">Terms</a> and <a href="#" onClick={(e) => e.preventDefault()} className="text-primary hover:underline">Privacy Policy</a>.
-                          </label>
-                        </div>
-                        {registerForm.formState.errors.terms && (
-                          <p className="-mt-2 text-xs text-rose-400">{registerForm.formState.errors.terms.message as string}</p>
-                        )}
-                        <Button type="submit" disabled={loading} className="mt-1 h-10 gap-1.5">
-                          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <>{t("auth.createAccount")} <ArrowRight className="h-4 w-4" /></>}
-                        </Button>
-                      </form>
-
-                      <p className="mt-6 text-center text-xs text-muted-foreground">
-                        {t("auth.haveAccount")}{" "}
-                        <button onClick={() => setMode("login")} className="text-primary transition hover:underline">
-                          {t("auth.signInLink")}
-                        </button>
-                      </p>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </>
-          )}
-        </motion.div>
-      </div>
-    </div>
-  );
-}
-
-// ---- Small field primitives ----
-function Field({
-  id, label, error, action, children,
-}: { id: string; label: string; error?: string; action?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-xs font-medium text-foreground">{label}</label>
-        {action}
-      </div>
-      {children}
-      {error && <p className="text-xs text-rose-400">{error}</p>}
-    </div>
-  );
-}
-
-function PasswordInput({
-  show, onToggle, ...props
-}: { show: boolean; onToggle: () => void } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <div className="relative">
-      <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <Input type={show ? "text" : "password"} className="px-9" placeholder="••••••••" {...(props as any)} />
-      <button
-        type="button"
-        onClick={onToggle}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
-      >
-        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-      </button>
-    </div>
+    <AuthFrame>
+      <AuthPanel>
+        <AuthHeading title={t("auth.resetTitle")} description={t("auth.resetSubtitle")} />
+        {updated ? (
+          <AuthFeedback tone="success">{t("auth.resetComplete")}</AuthFeedback>
+        ) : invalidLink ? (
+          <>
+            <AuthFeedback>{t("auth.resetInvalid")}</AuthFeedback>
+            <a href="/?auth=forgot" className={cn(authLink, "mt-4")}>{t("auth.forgotBtn")}</a>
+          </>
+        ) : (
+          <form onSubmit={handleSubmit(submit)} noValidate>
+            <fieldset disabled={isSubmitting} className="space-y-4">
+              <AuthField label={t("auth.password")} icon={LockKeyhole} type="password" autoComplete="new-password" error={errors.password?.message}
+                {...register("password", { validate: (value) => value.length >= 8 && new TextEncoder().encode(value).length <= bcryptByteLimit || t("auth.passwordRange") })} />
+              <AuthField label={t("auth.confirmPassword")} icon={LockKeyhole} type="password" autoComplete="new-password" error={errors.confirmation?.message}
+                {...register("confirmation", { validate: (value) => value === getValues("password") || t("auth.passwordMismatch") })} />
+              {failure && <AuthFeedback>{failure}</AuthFeedback>}
+              <AuthSubmit pending={isSubmitting}>{t("auth.resetBtn")}</AuthSubmit>
+            </fieldset>
+          </form>
+        )}
+        <a href="/?auth=login" className={cn(authLink, "mt-5")}><ArrowLeft aria-hidden="true" className="size-4" />{t("auth.backSignin")}</a>
+      </AuthPanel>
+    </AuthFrame>
   );
 }

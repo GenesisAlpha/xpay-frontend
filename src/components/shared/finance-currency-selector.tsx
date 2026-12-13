@@ -53,6 +53,7 @@ export function FinanceCurrencySelector({ className }: { className?: string }) {
             {currencies.map((c) => (
               <button
                 key={c}
+                aria-pressed={currency === c}
                 onClick={() => setCurrency(c)}
                 className={cn(
                   "rounded px-1.5 py-0.5 text-[11px] font-medium transition",

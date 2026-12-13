@@ -6,8 +6,8 @@ export type UserRole = "merchant" | "admin" | "guest";
 export type AppView =
   | "landing"
   | "login"
+  | "register"
   | "forgot"
-  | "reset"
   | "merchant"
   | "admin";
 
@@ -59,6 +59,7 @@ export interface AuthEnvelope {
       name: string;
       email: string;
       role?: string;
+      tier?: string;
       mustChangePassword?: boolean;
     };
   };
@@ -180,6 +181,7 @@ export interface TxEvent {
 
 // ---- Analytics (API Contract v3.1: GET /analytics/overview) ----
 export interface AnalyticsOverview {
+  currency?: string;
   wallet: {
     totalBalance: number;
     availableBalance: number;
@@ -269,6 +271,7 @@ export interface Store {
   products: number;
   revenue: number;
   currency: CurrencyCode;
+  paymentLinkFractionDigits?: number;
   createdAt: string;
   storeCode?: string;
 }
@@ -608,6 +611,7 @@ export interface PayoutFundingOption {
 
 export interface PayoutFundingOptionsResponse {
   currency: string;
+  availableBalance?: number;
   timezone: string;
   store: {
     id: string;
@@ -667,7 +671,8 @@ export interface CreatePayoutRequestPayload {
   currency: string;
   externalReference?: string;
   notes?: string;
-  allocations: Omit<PayoutRequestAllocation, "id" | "snapshotAvailableAmount" | "snapshotMovementCount" | "position" | "metadata">[];
+  amount?: number;
+  allocations?: Omit<PayoutRequestAllocation, "id" | "snapshotAvailableAmount" | "snapshotMovementCount" | "position" | "metadata">[];
 }
 
 export interface UpdatePayoutRequestPayload {

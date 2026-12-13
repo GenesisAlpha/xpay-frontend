@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Activity, ArrowRight, ChartNoAxesCombined, GitFork } from "lucide-react";
+import { Activity, Wallet, CircleCheck, ArrowRight, ChartNoAxesCombined, GitFork } from "lucide-react";
+import { XPayLogo } from "@/components/brand/XPayLogo";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -81,45 +82,79 @@ const totals = ACTIVITY.reduce(
 const maxVolume = Math.max(...ACTIVITY.map(({ volume }) => volume));
 
 const metrics = [
-  { label: "Volume bruto", value: formatCurrency(totals.volume), accent: "text-[#e9eeff]" },
-  { label: "Taxa de sucesso", value: formatPercent(100 * totals.succeeded / totals.attempts), accent: "text-[#aebfff]" },
-  { label: "Tentativas", value: formatNumber(totals.attempts), accent: "text-[#edb6ff]" },
+  { label: "Volume bruto", value: formatCurrency(totals.volume), icon: Wallet, accent: "text-[#f5d98b]", series: ACTIVITY.map(x => x.volume) },
+  { label: "Taxa de sucesso", value: formatPercent(100 * totals.succeeded / totals.attempts), icon: CircleCheck, accent: "text-[#a8f000]", series: ACTIVITY.map(x => x.succeeded / x.attempts) },
+  { label: "Tentativas", value: formatNumber(totals.attempts), icon: Activity, accent: "text-[#f5d98b]", series: ACTIVITY.map(x => x.attempts) },
 ];
 
-const contentClass = "m-0 min-w-0 p-3 sm:p-5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#aebfff]";
-const triggerClass = "h-9 rounded-md px-2 text-[11px] text-[#bbc6de] data-[state=active]:bg-[#232b55] data-[state=active]:text-[#e9eeff] dark:data-[state=active]:bg-[#232b55] dark:data-[state=active]:text-[#e9eeff] sm:text-xs";
+const contentClass = "m-0 min-w-0 p-4 sm:p-6 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#a8f000]";
+const triggerClass = "h-9 rounded-lg px-2 text-[11px] text-[#c4cdc6] data-[state=active]:bg-[#2c381c] data-[state=active]:text-[#c6f755] dark:data-[state=active]:bg-[#2c381c] dark:data-[state=active]:text-[#c6f755] sm:text-sm sm:px-4";
+
+function curve(series: number[], height: number, floor = 0) {
+  const top = Math.max(...series);
+  const step = 600 / (series.length - 1);
+  const ys = series.map(v => height - (v - floor) / (top - floor) * height);
+  return ys.reduce((line, y, i) => i === 0 ? "M0 " + y :
+    line + " C" + [(i - .55) * step, ys[i-1], (i - .45) * step, y, i * step, y].join(" "), "");
+}
 
 function DemoOverview() {
+  const [selected, setSelected] = useState(ACTIVITY.length - 1);
+  const volume = ACTIVITY[selected].volume;
+  const path = curve(metrics[0].series, 126);
   return (
     <TabsContent value="overview" className={contentClass}>
-      <dl className="grid grid-cols-3 gap-1.5 sm:gap-2">
-        {metrics.map(({ label, value, accent }) => (
-          <div key={label} className="min-w-0 rounded-lg border border-[#27304c] bg-[#101426] p-2 sm:p-3">
-            <dt className="text-[10px] font-medium text-[#a0a8bf] sm:text-xs">{label}</dt>
-            <dd className={`mt-1 break-words font-mono text-xs font-semibold tabular-nums sm:text-sm ${accent}`}>{value}</dd>
+      <dl className="grid gap-2 sm:grid-cols-3 sm:gap-4">
+        {metrics.map(({ label, value, icon: Icon, accent, series }) => (
+          <div key={label} className="relative flex min-w-0 items-center justify-between gap-1 rounded-xl border border-[#2a332c] bg-[#151b17] px-3 py-3 sm:block sm:p-5">
+            <dt className="flex items-center gap-2 text-xs font-medium text-[#c2ccc4] sm:text-sm">
+              <Icon className={accent} size={17} aria-hidden />{label}
+            </dt>
+            <dd className="font-semibold tracking-tight tabular-nums sm:mt-2 sm:text-xl lg:text-3xl">{value}</dd>
+            <svg viewBox="0 -3 600 42" preserveAspectRatio="none" className={"absolute right-5 bottom-5 hidden h-9 w-[29%] lg:block " + accent} aria-hidden>
+              <path d={curve(series, 35, Math.min(...series))} vectorEffect="non-scaling-stroke" fill="none" stroke="currentColor" strokeWidth={1.7} />
+            </svg>
           </div>
         ))}
       </dl>
-      <figure className="mt-4 rounded-lg border border-[#27304c] bg-[#101426] px-3 pt-3 pb-2 sm:px-4">
-        <figcaption className="flex items-center justify-between gap-2 text-xs font-medium">
-          <span>Volume de pagamentos</span>
-          <span className="text-[#a0a8bf]">Semana simulada</span>
-        </figcaption>
-        <ol className="mt-3 grid grid-cols-7 gap-2">
-          {ACTIVITY.map(({ day, volume }) => (
-            <li key={day} className="min-w-0 text-center">
-              <div className="flex h-14 items-end justify-center border-b border-[#313b5a] sm:h-20" aria-hidden="true">
-                <div
-                  className="w-full max-w-8 rounded-t-sm bg-linear-to-t from-[#2b5bff] to-[#ad97ff]"
-                  style={{ height: `${100 * volume / maxVolume}%` }}
-                />
-              </div>
-              <span className="mt-1 inline-block text-[10px] text-[#bbc6de]">{day}</span>
-              <span className="sr-only"> {formatCurrency(volume)}</span>
-            </li>
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1.55fr_1fr]">
+        <figure className="rounded-xl border border-[#2a332c] bg-[#111713] p-4 sm:p-5">
+          <figcaption className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+            Volume de pagamentos
+            <span className="text-xs font-normal text-[#b4bfb5]">Semana simulada</span>
+          </figcaption>
+          <p className="mt-3 font-mono text-sm text-[#c9fa58]" aria-live="polite">{ACTIVITY[selected].day} · {formatCurrency(volume)}</p>
+          <div className="relative mx-2 mt-2 h-40">
+            <svg viewBox="0 -12 600 138" preserveAspectRatio="none" className="absolute inset-0 h-[132px] w-full overflow-visible" aria-hidden>
+              <defs><linearGradient id="demo-lime" x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor="#a8f000" stopOpacity=".27"/><stop offset="1" stopColor="#a8f000" stopOpacity="0"/>
+              </linearGradient></defs>
+              {[0, 42, 84, 126].map(y => <path key={y} d={"M0 " + y + "h600"} stroke="#344035" strokeDasharray="4 5" />)}
+              <path d={path + "V126H0Z"} fill="url(#demo-lime)" />
+              <path d={path} fill="none" stroke="#a8f000" strokeWidth={2.1} vectorEffect="non-scaling-stroke" />
+            </svg>
+            {ACTIVITY.map(({day, volume}, i) => (
+              <button type="button" key={day} onMouseEnter={() => setSelected(i)} onFocus={() => setSelected(i)}
+                onClick={() => setSelected(i)} aria-label={day + " " + formatCurrency(volume)} aria-pressed={i === selected}
+                style={{left: (i / (ACTIVITY.length - 1) * 100) + "%"}}
+                className="absolute top-0 flex h-full w-1/7 max-w-12 -translate-x-1/2 items-end justify-center text-[11px] text-[#b4bfb5] aria-pressed:text-[#c9fa58]">
+                <span className={"absolute size-2.5 rounded-full border-2 border-[#a8f000] " + (i === selected ? "bg-[#a8f000] shadow-[0_0_12px_#a8f000]" : "bg-[#101711]")}
+                  style={{top: (132 - (volume / maxVolume * 126 / 138 * 132) - 5) + "px"}} />
+                {day}
+              </button>
+            ))}
+          </div>
+        </figure>
+        <div className="rounded-xl border border-[#2a332c] bg-[#111713] p-4 sm:p-5">
+          <h3 className="text-sm font-semibold">Transações recentes</h3>
+          {PAYMENTS.map(({id, origin, amount, status}) => (
+            <div key={id} className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#2a332c] pt-3 text-sm">
+              <div>{origin}<p className="font-mono text-[11px] text-[#b4bfb5]">{id}</p></div>
+              <div className="flex flex-col items-end gap-1">{formatCurrency(amount)}<StatusBadge status={status} className="text-[10px]" /></div>
+            </div>
           ))}
-        </ol>
-      </figure>
+        </div>
+      </div>
     </TabsContent>
   );
 }
@@ -128,22 +163,22 @@ function DemoObserve() {
   return (
     <TabsContent value="observe" className={contentClass}>
       <h3 className="text-sm font-semibold">Origem das transações</h3>
-      <p className="mt-1 text-xs text-[#bbc6de]">Compare operações externas observadas e pagamentos executados pela XPAY.</p>
-      <div className="mt-3 rounded-lg border border-[#27304c] bg-[#101426] p-1 sm:p-2">
+      <p className="mt-1 text-xs text-[#c9d0c8]">Compare operações externas observadas e pagamentos executados pela XPAY.</p>
+      <div className="mt-3 rounded-lg border border-[#303a30] bg-[#151b17] p-1 sm:p-2">
         <Table className="text-[11px] sm:text-xs" aria-label="Transações de demonstração">
           <TableHeader>
-            <TableRow className="border-[#27304c] hover:bg-transparent">
-              <TableHead scope="col" className="h-8 text-[#bbc6de]">Origem</TableHead>
-              <TableHead scope="col" className="h-8 text-[#bbc6de]">Valor</TableHead>
-              <TableHead scope="col" className="h-8 text-[#bbc6de]">Estado</TableHead>
+            <TableRow className="border-[#303a30] hover:bg-transparent">
+              <TableHead scope="col" className="h-8 text-[#c9d0c8]">Origem</TableHead>
+              <TableHead scope="col" className="h-8 text-[#c9d0c8]">Valor</TableHead>
+              <TableHead scope="col" className="h-8 text-[#c9d0c8]">Estado</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {PAYMENTS.map(({ id, origin, amount, status }) => (
-              <TableRow key={id} className="border-[#27304c] hover:bg-transparent">
+              <TableRow key={id} className="border-[#303a30] hover:bg-transparent">
                 <TableCell className="whitespace-normal">
                   <div>{origin}</div>
-                  <div className="font-mono text-[10px] text-[#a0a8bf]">{id}</div>
+                  <div className="font-mono text-[10px] text-[#afbbad]">{id}</div>
                 </TableCell>
                 <TableCell className="font-mono tabular-nums">{formatCurrency(amount)}</TableCell>
                 <TableCell><StatusBadge status={status} className="text-[10px]" /></TableCell>
@@ -163,28 +198,28 @@ function DemoOrchestrate() {
   return (
     <TabsContent value="orchestrate" className={contentClass}>
       <h3 className="text-sm font-semibold">Roteamento e saúde dos provedores</h3>
-      <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#bbc6de]">
+      <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#c9d0c8]">
         Cenário simulado
         <select
           value={scenarioId}
           onChange={(event) => setScenarioId(event.target.value)}
-          className="max-w-full rounded-md border border-[#495879] bg-[#101426] p-1.5 text-[#e9eeff] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[#aebfff]"
+          className="max-w-full rounded-md border border-[#63725d] bg-[#151b17] p-1.5 text-[#f7f8f2] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[#c6f755]"
         >
           {ROUTING_SCENARIOS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
       <ul className="mt-3 space-y-2" aria-live="polite">
         {scenario.providers.map(({ name, route, detail, health }) => (
-          <li key={name} className="rounded-lg border border-[#27304c] bg-[#101426] p-2.5">
+          <li key={name} className="rounded-lg border border-[#303a30] bg-[#151b17] p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <div className="flex items-center gap-1.5 text-xs font-semibold">
                 {name}
-                <ArrowRight aria-hidden="true" className="size-3 text-[#a0a8bf]" />
-                <span className="text-[#aebfff]">{route}</span>
+                <ArrowRight aria-hidden="true" className="size-3 text-[#afbbad]" />
+                <span className="text-[#c6f755]">{route}</span>
               </div>
               <StatusBadge status={health} className="text-[10px]" />
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#bbc6de]">{detail}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#c9d0c8]">{detail}</p>
           </li>
         ))}
       </ul>
@@ -199,17 +234,16 @@ export function PaymentIntelligenceDemo() {
       role="region"
       aria-labelledby="demo-title"
       aria-describedby="demo-disclosure"
-      className="scroll-mt-24 gap-0 overflow-hidden border-[#354776] bg-[#0d1222] p-0 text-[#e9eeff] shadow-[0_24px_70px_-12px_#03040d]"
+      className="scroll-mt-24 gap-0 overflow-hidden rounded-2xl border-[#474938] bg-[#0d120f] p-0 text-[#f7f8f2] shadow-[0_24px_70px_-12px_#000]"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-[#27304c] px-3 py-3 sm:px-5">
-        <div className="min-w-0">
-          <h2 id="demo-title" className="text-sm font-semibold sm:text-base">Console XPAY</h2>
-          <p id="demo-disclosure" className="mt-0.5 text-[11px] text-[#a0a8bf]">Dados sintéticos. Nenhuma operação financeira.</p>
-        </div>
-        <Badge variant="outline" className="border-[#9982e4] bg-[#232b55] font-mono text-[#eed9ff]">DEMO</Badge>
-      </div>
       <Tabs defaultValue="overview" className="min-w-0 gap-0">
-        <TabsList aria-label="Áreas da demonstração" className="grid h-auto w-full grid-cols-3 gap-1 rounded-none border-b border-[#27304c] bg-[#101426] px-2 py-2 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#30382f] bg-linear-to-r from-[#1e231b] to-[#101712] px-4 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <XPayLogo variant="icon" size="sm" />
+            <h2 id="demo-title" className="text-base font-semibold tracking-tight sm:text-xl">Command Center</h2>
+            <Badge variant="outline" className="border-[#e7c26366] bg-[#d4af3712] font-mono tracking-widest text-[#f5d98b]">DEMO</Badge>
+          </div>
+          <TabsList aria-label="Áreas da demonstração" className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl border border-[#333c33] bg-[#080c09] p-1 sm:w-fit">
           <TabsTrigger value="overview" className={triggerClass}>
             <ChartNoAxesCombined aria-hidden="true" className="hidden size-3.5 min-[360px]:block" /> Visão geral
           </TabsTrigger>
@@ -219,11 +253,13 @@ export function PaymentIntelligenceDemo() {
           <TabsTrigger value="orchestrate" className={triggerClass}>
             <GitFork aria-hidden="true" className="hidden size-3.5 min-[360px]:block" /> Orchestrate
           </TabsTrigger>
-        </TabsList>
+          </TabsList>
+        </div>
         <DemoOverview />
         <DemoObserve />
         <DemoOrchestrate />
       </Tabs>
+      <p id="demo-disclosure" className="px-4 pb-4 text-xs text-[#b4bfb5] sm:px-6">Dados sintéticos. Nenhuma operação financeira.</p>
     </Card>
   );
 }

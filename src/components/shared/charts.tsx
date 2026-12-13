@@ -20,27 +20,17 @@ import {
 } from "recharts";
 import { cn } from "@/lib/utils";
 
-const tooltipStyle = {
-  backgroundColor: "oklch(0.2 0.016 255 / 0.95)",
-  border: "1px solid oklch(1 0 0 / 0.1)",
-  borderRadius: "0.5rem",
-  fontSize: "12px",
-  color: "#e4e4e7",
-  backdropFilter: "blur(8px)",
-};
-
 const axisStyle = {
   fontSize: 11,
-  fill: "oklch(0.68 0.02 255)",
+  fill: "var(--muted-foreground)",
 };
 
 const CHART_COLORS = [
-  "oklch(0.62 0.21 258)",
-  "oklch(0.70 0.17 158)",
-  "oklch(0.78 0.16 78)",
-  "oklch(0.66 0.20 300)",
-  "oklch(0.68 0.20 20)",
-  "oklch(0.72 0.15 200)",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
 ];
 
 export function ChartTooltip({ active, payload, label, formatter }: any) {
@@ -68,7 +58,7 @@ export function AreaTrend({
   data,
   dataKey = "value",
   xKey = "date",
-  color = "oklch(0.62 0.21 258)",
+  color = CHART_COLORS[0],
   height = 240,
   formatter,
   className,
@@ -92,7 +82,7 @@ export function AreaTrend({
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 0.06)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis
             dataKey={xKey}
             tick={axisStyle}
@@ -116,6 +106,7 @@ export function AreaTrend({
             fill={`url(#${id})`}
             dot={false}
             activeDot={{ r: 4, strokeWidth: 0 }}
+            isAnimationActive={false}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -142,7 +133,7 @@ export function LineTrend({
     <div className={cn("w-full", className)} style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 0.06)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis dataKey={xKey} tick={axisStyle} tickLine={false} axisLine={false} minTickGap={32} />
           <YAxis tick={axisStyle} tickLine={false} axisLine={false} width={48} tickFormatter={(v) => (formatter ? formatter(v) : v)} />
           <Tooltip content={<ChartTooltip formatter={formatter} />} />
@@ -156,6 +147,7 @@ export function LineTrend({
               strokeWidth={2}
               dot={false}
               activeDot={{ r: 4, strokeWidth: 0 }}
+              isAnimationActive={false}
             />
           ))}
         </LineChart>
@@ -168,7 +160,7 @@ export function BarTrend({
   data,
   dataKey,
   xKey = "date",
-  color = "oklch(0.62 0.21 258)",
+  color = CHART_COLORS[0],
   height = 240,
   formatter,
   className,
@@ -188,11 +180,11 @@ export function BarTrend({
     <div className={cn("w-full", className)} style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="oklch(1 0 0 / 0.06)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis dataKey={xKey} tick={axisStyle} tickLine={false} axisLine={false} minTickGap={20} />
           <YAxis tick={axisStyle} tickLine={false} axisLine={false} width={48} tickFormatter={(v) => (formatter ? formatter(v) : v)} />
-          <Tooltip cursor={{ fill: "oklch(1 0 0 / 0.04)" }} content={<ChartTooltip formatter={formatter} />} />
-          {bars.map((b, i) => (
+          <Tooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltip formatter={formatter} />} />
+          {bars.map((b) => (
             <Bar
               key={b.key}
               dataKey={b.key}
@@ -201,6 +193,7 @@ export function BarTrend({
               radius={stacked ? [0, 0, 0, 0] : [4, 4, 0, 0]}
               stackId={stacked ? "a" : undefined}
               maxBarSize={36}
+              isAnimationActive={false}
             />
           ))}
         </BarChart>
@@ -232,6 +225,7 @@ export function DonutChart({
             outerRadius="92%"
             paddingAngle={2}
             stroke="none"
+            isAnimationActive={false}
           >
             {data.map((_, i) => (
               <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
@@ -242,7 +236,7 @@ export function DonutChart({
             verticalAlign="bottom"
             iconType="circle"
             iconSize={8}
-            wrapperStyle={{ fontSize: 11, color: "oklch(0.68 0.02 255)" }}
+            wrapperStyle={{ fontSize: 11, color: "var(--muted-foreground)" }}
           />
         </PieChart>
       </ResponsiveContainer>

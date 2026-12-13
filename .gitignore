@@ -55,3 +55,4 @@ server.log
 # local env
 .env
 .env*.local
+/test-results/

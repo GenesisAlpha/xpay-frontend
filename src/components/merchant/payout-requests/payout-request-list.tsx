@@ -1,8 +1,7 @@
 "use client";
 
-import * as React from "react";
 import {
-  RefreshCw, Edit3, Trash2, Send, ShieldCheck, AlertTriangle, Eye, RotateCcw,
+  RefreshCw, Trash2, Send, AlertTriangle, Eye,
 } from "lucide-react";
 import { usePayoutRequests, useCancelPayoutRequest, useRequestPayoutManager } from "@/hooks/queries";
 import { PayoutRequestStatusBadge } from "./payout-request-status-badge";
@@ -17,13 +16,7 @@ import { cn, formatCurrency, formatDateCivil } from "@/lib/utils";
 import { toast } from "sonner";
 import type { PayoutRequest } from "@/types";
 
-interface PayoutRequestListProps {
-  onEdit: (req: PayoutRequest) => void;
-  onConfirm: (req: PayoutRequest) => void;
-  onRefreshFunding: (req: PayoutRequest) => void;
-}
-
-export function PayoutRequestList({ onEdit, onConfirm, onRefreshFunding }: PayoutRequestListProps) {
+export function PayoutRequestList() {
   const { data: items, isLoading, isError, error, refetch, isFetching } = usePayoutRequests();
   const cancelMut = useCancelPayoutRequest();
   const reqManagerMut = useRequestPayoutManager();
@@ -32,7 +25,7 @@ export function PayoutRequestList({ onEdit, onConfirm, onRefreshFunding }: Payou
   async function handleCancel(id: string) {
     try {
       await cancelMut.mutateAsync(id);
-      toast.success(t("pr.payoutRegistered"));
+      toast.success(t("pr.requestCancelled"));
     } catch {
       toast.error(t("pr.authorizationDenied"));
     }
@@ -44,11 +37,11 @@ export function PayoutRequestList({ onEdit, onConfirm, onRefreshFunding }: Payou
       toast.success(t("pr.requestForwarded"));
     } catch (e) {
       const code = (e as { code?: string })?.code;
-      if (code === "PAYOUT_REQUEST_VERSION_CONFLICT") {
+      if (code === "PAYOUT_VERSION_CONFLICT" || code === "PAYOUT_REQUEST_VERSION_CONFLICT") {
         toast.error(t("pr.versionConflict"));
         refetch();
       } else {
-        toast.error(t("pr.authorizationDenied"));
+        toast.error(t(code === "INSUFFICIENT_AVAILABLE_BALANCE" ? "pr.insufficientBalance" : "pr.authorizationDenied"));
       }
     }
   }
@@ -58,7 +51,6 @@ export function PayoutRequestList({ onEdit, onConfirm, onRefreshFunding }: Payou
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold">{t("pr.myRequests")}</h3>
-          <p className="text-xs text-muted-foreground">{t("pr.confirmedPayouts")}</p>
         </div>
         <div className="flex items-center gap-2">
           {items && <span className="text-[10px] text-muted-foreground">{items.length} {t("pr.allocationCount").toLowerCase()}</span>}
@@ -116,34 +108,18 @@ export function PayoutRequestList({ onEdit, onConfirm, onRefreshFunding }: Payou
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {req.status === "draft" && (
-                        <>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" title={t("pr.saveDraft")} onClick={() => onEdit(req)}>
-                            <Edit3 className="h-3 w-3" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-rose-400" title={t("common.delete")} onClick={() => handleCancel(req.id)}>
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" title={t("pr.requestManager")} onClick={() => handleRequestManager(req)}>
-                            <Send className="h-3 w-3" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" title={t("pr.confirmPayout")} onClick={() => onConfirm(req)}>
-                            <ShieldCheck className="h-3 w-3" />
-                          </Button>
-                        </>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("pr.requestManager")} title={t("pr.requestManager")} disabled={reqManagerMut.isPending} onClick={() => handleRequestManager(req)}>
+                          <Send className="h-3 w-3" />
+                        </Button>
                       )}
-                      {(req.status === "requested" || req.status === "under_review") && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7" title={t("pr.confirmPayout")} onClick={() => onConfirm(req)}>
-                          <ShieldCheck className="h-3 w-3" />
+                      {(req.status === "draft" || req.status === "requested" || req.status === "under_review") && (
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-rose-400" aria-label={t("common.cancel")} title={t("common.cancel")} disabled={cancelMut.isPending} onClick={() => handleCancel(req.id)}>
+                          <Trash2 className="h-3 w-3" />
                         </Button>
                       )}
                       {req.status === "rejected" && (
                         <Button variant="ghost" size="icon" className="h-7 w-7" title={t("pr.rejected")} onClick={() => toast.info((req as unknown as { rejectionReason?: string }).rejectionReason || "—")}>
                           <Eye className="h-3 w-3" />
-                        </Button>
-                      )}
-                      {req.status === "stale" && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-amber-400" title={t("pr.updateFunding")} onClick={() => onRefreshFunding(req)}>
-                          <RotateCcw className="h-3 w-3" />
                         </Button>
                       )}
                     </div>

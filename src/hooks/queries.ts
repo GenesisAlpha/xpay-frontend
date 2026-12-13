@@ -5,8 +5,8 @@ import { xpApi } from "@/lib/api/xpApi";
 import type { DataTableFilters, CurrencyCode, Wallet, WalletsResponse } from "@/types";
 
 // ---- Analytics ----
-export function useAnalyticsOverview() {
-  return useQuery({ queryKey: ["analytics", "overview"], queryFn: () => xpApi.analytics.overview() });
+export function useAnalyticsOverview(currency?: string) {
+  return useQuery({ queryKey: ["analytics", "overview", currency], queryFn: () => xpApi.analytics.overview(currency) });
 }
 
 // ---- Risk ----
@@ -86,8 +86,8 @@ export function useProducts() {
 export function useStores() {
   return useQuery({ queryKey: ["stores"], queryFn: () => xpApi.stores.list(), select: (d) => d ?? [] });
 }
-export function usePaymentLinks() {
-  return useQuery({ queryKey: ["payment-links"], queryFn: () => xpApi.paymentLinks.list(), select: (d) => d ?? [] });
+export function usePaymentLinks(page: number) {
+  return useQuery({ queryKey: ["payment-links", page], queryFn: () => xpApi.paymentLinks.list(page) });
 }
 export function useInvoices() {
   return useQuery({ queryKey: ["invoices"], queryFn: () => xpApi.invoices.list(), select: (d) => d ?? [] });
@@ -183,7 +183,6 @@ export function usePayoutFundingOptions(storeId: string | null, currency = "EUR"
       if (code === "PAYOUT_REQUESTS_DISABLED") return false;
       return failureCount < 2;
     },
-    select: response => response.items ?? [],
   });
 }
 
@@ -268,6 +267,9 @@ export function useRequestPayoutManager() {
       xpApi.payoutRequests.requestManager(id, expectedVersion),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["payout-requests"] });
+      qc.invalidateQueries({ queryKey: ["payout-funding-options"] });
+      qc.invalidateQueries({ queryKey: ["finance"] });
+      qc.invalidateQueries({ queryKey: ["wallets"] });
     },
   });
 }

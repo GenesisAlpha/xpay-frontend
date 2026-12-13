@@ -84,7 +84,7 @@ export default function FinancePayoutsPage() {
       />
 
       <div className="rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
-        Os payouts são <strong>manuais</strong> e seguem o calendário de liberação <strong>D+3 dias úteis</strong> (excluindo fins de semana e feriados da Europa e do Brasil). A moeda selecionada filtra os extratos sem conversão automática.
+        A previsão de liberação usa <strong>D+3 dias úteis</strong>, excluindo fins de semana e feriados da Europa e do Brasil. A confirmação depende da conciliação com o provedor. A moeda selecionada filtra os extratos sem conversão automática.
       </div>
 
       {/* Payout Requests panel — hidden when feature disabled, non-blocking */}

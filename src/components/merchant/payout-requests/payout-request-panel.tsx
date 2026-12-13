@@ -5,21 +5,15 @@ import { Plus, AlertTriangle, RefreshCw } from "lucide-react";
 import { usePayoutRequestsEnabled } from "@/hooks/queries";
 import { PayoutRequestBuilder } from "./payout-request-builder";
 import { PayoutRequestList } from "./payout-request-list";
-import { PayoutConfirmationDialog } from "./payout-confirmation-dialog";
 import { useT } from "@/lib/i18n";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { PayoutRequest } from "@/types";
 
 export function PayoutRequestPanel() {
   const { isEnabled, isLoading, isFeatureDisabled, isOtherError, error, refetch } = usePayoutRequestsEnabled();
   const t = useT();
   const [tab, setTab] = React.useState<"new" | "list">("list");
-  const [editingRequest, setEditingRequest] = React.useState<PayoutRequest | undefined>();
-  const [confirmRequest, setConfirmRequest] = React.useState<PayoutRequest | null>(null);
-  const [confirmOpen, setConfirmOpen] = React.useState(false);
-
   if (isLoading) {
     return (
       <div className="flex flex-col gap-4">
@@ -61,70 +55,29 @@ export function PayoutRequestPanel() {
     return null;
   }
 
-  function handleSaved(req: PayoutRequest) {
-    setEditingRequest(undefined);
-    setTab("list");
-  }
-
-  function handleEdit(req: PayoutRequest) {
-    setEditingRequest(req);
-    setTab("new");
-  }
-
-  function handleConfirm(req: PayoutRequest) {
-    setConfirmRequest(req);
-    setConfirmOpen(true);
-  }
-
-  function handleRefreshFunding() {
-    setTab("new");
-  }
-
   return (
     <div className="flex flex-col gap-4">
       {/* Tabs — only two: Meus pedidos + Novo pedido */}
       <div className="flex items-center gap-2">
         <button
-          onClick={() => { setTab("list"); setEditingRequest(undefined); }}
+          onClick={() => setTab("list")}
           className={tab === "list" ? "rounded-md bg-primary/12 px-3 py-1.5 text-xs font-medium text-primary" : "rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition"}
         >
           {t("pr.myRequests")}
         </button>
         <button
-          onClick={() => { setTab("new"); setEditingRequest(undefined); }}
+          onClick={() => setTab("new")}
           className={tab === "new" ? "rounded-md bg-primary/12 px-3 py-1.5 text-xs font-medium text-primary" : "rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition"}
         >
           <Plus className="mr-1 inline h-3 w-3" />{t("pr.newRequest")}
         </button>
       </div>
 
-      {/* Tab content */}
-      {tab === "new" && (
-        <PayoutRequestBuilder
-          editingRequest={editingRequest}
-          onSaved={handleSaved}
-          onCancelled={() => { setTab("list"); setEditingRequest(undefined); }}
-          onManagerRequested={handleSaved}
-          onConfirmRequested={(req) => { setTab("list"); handleConfirm(req); }}
-        />
-      )}
-
-      {tab === "list" && (
-        <PayoutRequestList
-          onEdit={handleEdit}
-          onConfirm={handleConfirm}
-          onRefreshFunding={handleRefreshFunding}
-        />
-      )}
-
-      {/* Confirmation dialog */}
-      {confirmRequest && (
-        <PayoutConfirmationDialog
-          request={confirmRequest}
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
-          onSuccess={() => { /* keep open, user clicks Fechar */ }}
-        />
+      <p className="text-xs text-muted-foreground">{t("pr.approvalNotConfigured")}</p>
+      {tab === "new" ? (
+        <PayoutRequestBuilder onSaved={() => setTab("list")} onCancelled={() => setTab("list")} />
+      ) : (
+        <PayoutRequestList />
       )}
     </div>
   );

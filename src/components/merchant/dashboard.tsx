@@ -33,15 +33,11 @@ function KpiCard({
   sub?: string;
   onClick?: () => void;
 }) {
+  const Element = onClick ? "button" : "div";
   const accentBg: Record<string, string> = {
-    emerald: "bg-emerald-500/10 text-emerald-400",
+    emerald: "bg-primary/10 text-primary",
     primary: "bg-primary/10 text-primary",
-    violet: "bg-violet-500/10 text-violet-400",
-  };
-  const glowBg: Record<string, string> = {
-    emerald: "bg-emerald-500/10",
-    primary: "bg-primary/10",
-    violet: "bg-violet-500/10",
+    violet: "bg-(--xpay-gold)/10 text-(--chart-2)",
   };
   return (
     <motion.div
@@ -49,33 +45,24 @@ function KpiCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
     >
-      <Card
-        role={onClick ? "button" : undefined}
-        tabIndex={onClick ? 0 : undefined}
-        aria-label={label}
-        onKeyDown={onClick ? (e: React.KeyboardEvent) => {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); }
-        } : undefined}
+      <Element
+        type={onClick ? "button" : undefined}
         className={cn(
-          "relative min-h-[120px] overflow-hidden border-border/60 bg-card/60 p-5 backdrop-blur-xl",
+          "flex min-h-[120px] w-full flex-col gap-2 rounded-xl border bg-card p-5 text-start shadow-sm",
           "transition-all duration-200",
-          onClick && "cursor-pointer hover:border-primary/40 hover:shadow-[0_0_24px_-6px_rgba(var(--primary),0.15)]"
+          onClick && "cursor-pointer hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-ring"
         )}
         onClick={onClick}
       >
-        <div className={cn(
-          "pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full blur-2xl transition-opacity",
-          glowBg[accent] ?? ""
-        )} />
-        <div className="flex items-start justify-between">
-          <p className="text-sm font-medium text-muted-foreground">{label}</p>
-          <div className={cn("rounded-lg p-1.5", accentBg[accent] ?? "")}>
-            <Icon className="h-4 w-4" />
-          </div>
-        </div>
-        <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-        {sub && <p className="mt-1 text-[10px] text-muted-foreground">{sub}</p>}
-      </Card>
+        <span className="flex w-full items-start justify-between">
+          <span className="text-sm font-medium text-muted-foreground">{label}</span>
+          <span className={cn("rounded-lg p-1.5", accentBg[accent] ?? "")}>
+            <Icon aria-hidden="true" className="size-4" />
+          </span>
+        </span>
+        <span className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</span>
+        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+      </Element>
     </motion.div>
   );
 }
@@ -122,7 +109,7 @@ export default function MerchantOverview() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Painel"
+        title="Command Center"
         description="Visão consolidada de vendas, wallet e payouts."
         actions={
           <div className="flex items-center gap-2">
@@ -191,46 +178,21 @@ export default function MerchantOverview() {
         />
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Card
-          role="button"
-          tabIndex={0}
-          aria-label="Liberações"
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMerchantView("finance-releases"); }}}
-          className="group cursor-pointer border-border/60 bg-card/60 p-5 backdrop-blur-xl transition hover:border-primary/40 hover:shadow-[0_0_20px_-5px_rgba(var(--primary),0.12)]"
-          onClick={() => setMerchantView("finance-releases")}
-        >
-          <div className="flex items-center justify-between">
-            <div><h3 className="text-sm font-semibold">Liberações</h3><p className="mt-0.5 text-xs text-muted-foreground">Calendário de liberações previstas.</p></div>
-            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:text-primary" />
-          </div>
-        </Card>
-        <Card
-          role="button"
-          tabIndex={0}
-          aria-label="Payouts e Saídas"
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMerchantView("finance-payouts"); }}}
-          className="group cursor-pointer border-border/60 bg-card/60 p-5 backdrop-blur-xl transition hover:border-primary/40 hover:shadow-[0_0_20px_-5px_rgba(var(--primary),0.12)]"
-          onClick={() => setMerchantView("finance-payouts")}
-        >
-          <div className="flex items-center justify-between">
-            <div><h3 className="text-sm font-semibold">Payouts & Saídas</h3><p className="mt-0.5 text-xs text-muted-foreground">Extratos de pagamento processados e agendados.</p></div>
-            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:text-primary" />
-          </div>
-        </Card>
-        <Card
-          role="button"
-          tabIndex={0}
-          aria-label="Por Store"
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMerchantView("finance-stores"); }}}
-          className="group cursor-pointer border-border/60 bg-card/60 p-5 backdrop-blur-xl transition hover:border-primary/40 hover:shadow-[0_0_20px_-5px_rgba(var(--primary),0.12)]"
-          onClick={() => setMerchantView("finance-stores")}
-        >
-          <div className="flex items-center justify-between">
-            <div><h3 className="text-sm font-semibold">Por Store</h3><p className="mt-0.5 text-xs text-muted-foreground">Dados financeiros por unidade de venda.</p></div>
-            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:text-primary" />
-          </div>
-        </Card>
+      <div className="grid gap-4 md:grid-cols-3">
+        {[
+          { view: "finance-releases", title: "Liberações", description: "Calendário de liberações previstas." },
+          { view: "finance-payouts", title: "Payouts e saídas", description: "Extratos de pagamentos processados e agendados." },
+          { view: "finance-stores", title: "Por Store", description: "Dados financeiros por unidade de venda." },
+        ].map(({ view, title, description }) => (
+          <button key={view} type="button" onClick={() => setMerchantView(view)}
+            className="group flex items-center justify-between gap-2 rounded-xl border bg-card p-5 text-start transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-ring">
+            <span>
+              <span className="block text-sm font-semibold">{title}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+          </button>
+        ))}
       </div>
 
       <StoreWalletDialog

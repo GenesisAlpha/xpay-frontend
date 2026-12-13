@@ -1,16 +1,15 @@
 import type { MetadataRoute } from "next";
 
-const APP_NAME = "XPay Expert";
-const APP_SHORT_NAME = "XPay Expert";
-const APP_DESCRIPTION =
-  "XPay Expert is the enterprise fintech platform for global payments, FX, treasury and risk. Accept cards, Pix, MBWay and crypto with one API.";
-const THEME_COLOR = "#0B1220";
-const BACKGROUND_COLOR = "#0B1220";
+const APP_NAME = "XPay.Expert";
+const APP_SHORT_NAME = "XPay.Expert";
+const APP_DESCRIPTION = "Checkout, gestão de lojas e acompanhamento de pagamentos.";
+const THEME_COLOR = "#080C09";
+const BACKGROUND_COLOR = "#080C09";
 const START_URL = "/";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${APP_NAME} — Enterprise Payments Infrastructure`,
+    name: `${APP_NAME} — Global Payment Infrastructure`,
     short_name: APP_SHORT_NAME,
     description: APP_DESCRIPTION,
     id: START_URL,
@@ -22,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: THEME_COLOR,
     background_color: BACKGROUND_COLOR,
     categories: ["finance", "business", "productivity", "developer"],
-    lang: "en",
+    lang: "pt",
     dir: "ltr",
     prefer_related_applications: false,
     icons: [

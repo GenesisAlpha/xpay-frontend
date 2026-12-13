@@ -1,359 +1,294 @@
 "use client";
 
-import * as React from "react";
-import { motion } from "framer-motion";
-import {
-  Link2,
-  Plus,
-  Copy,
-  Power,
-  Trash2,
-  MousePointerClick,
-  Target,
-  CheckCircle2,
-  MoreHorizontal,
-  ExternalLink,
-} from "lucide-react";
-import { usePaymentLinks } from "@/hooks/queries";
-import { PageHeader, StatCard, EmptyState } from "@/components/shared";
+import { useState, type FormEvent } from "react";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
+import { ArrowUpRight, Copy, Link2, Pencil, Plus, QrCode, Share2 } from "lucide-react";
+import { toast } from "sonner";
+import { usePaymentLinks, useStores } from "@/hooks/queries";
+import { PageHeader, EmptyState } from "@/components/shared";
 import { useT } from "@/lib/i18n";
-import { StatusBadge, CurrencyBadge } from "@/components/shared/badges";
+import { xpApi, type CreatePaymentLink, type ManagedPaymentLink } from "@/lib/api/xpApi";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { CURRENCIES } from "@/config";
-import { formatCurrency, formatNumber, formatPercent, formatDate } from "@/lib/utils";
-import { toast } from "sonner";
-import type { CurrencyCode } from "@/types";
+
+type Form = {
+  storeId: string;
+  kind: CreatePaymentLink["kind"];
+  variable: boolean;
+  name: string;
+  description: string;
+  reference: string;
+  amount: string;
+  min: string;
+  max: string;
+  maxUses: string;
+  expires: string;
+};
+
+const initialForm: Form = {
+  storeId: "", kind: "fixed", variable: false, name: "", description: "", reference: "",
+  amount: "", min: "", max: "", maxUses: "", expires: "",
+};
+
+function parseMinor(value: string, digits: number) {
+  const normalized = value.trim().replace(",", ".");
+  if (!(digits === 0 ? /^\d+$/ : /^\d+(?:\.\d{1,2})?$/).test(normalized)) return null;
+  const [whole, fraction = ""] = normalized.split(".");
+  const number = Number(whole + fraction.padEnd(digits, "0"));
+  return Number.isSafeInteger(number) && number >= 50 ? number : null;
+}
+
+function formatAmount(value: number, link: ManagedPaymentLink) {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency", currency: link.currency,
+    minimumFractionDigits: link.fractionDigits, maximumFractionDigits: link.fractionDigits,
+  }).format(value / 10 ** link.fractionDigits);
+}
+
+function amountLabel(link: ManagedPaymentLink) {
+  if (link.amountMinor !== null) return formatAmount(link.amountMinor, link);
+  return `${formatAmount(link.minAmountMinor ?? 0, link)} – ${formatAmount(link.maxAmountMinor ?? 0, link)}`;
+}
+
+function errorText(error: unknown, fallback: string) {
+  return typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
+    ? error.message : fallback;
+}
+
+async function share(link: ManagedPaymentLink) {
+  try {
+    if (navigator.share) await navigator.share({ title: link.name, url: link.url });
+    else {
+      await navigator.clipboard.writeText(link.url);
+      toast.success("Link copied");
+    }
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("Unable to share link");
+  }
+}
 
 export default function PaymentLinksPage() {
   const t = useT();
-  const { data, isLoading } = usePaymentLinks();
-  const links = data ?? [];
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const query = usePaymentLinks(page);
+  const storeQuery = useStores();
+  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState(initialForm);
+  const [edit, setEdit] = useState<ManagedPaymentLink | null>(null);
+  const [formError, setFormError] = useState("");
+  const stores = (storeQuery.data ?? []).filter(store => store.status === "active");
+  const store = stores.find(item => item.id === form.storeId);
+  const links = query.data?.items ?? [];
+  const pages = Math.max(1, Math.ceil((query.data?.total ?? 0) / (query.data?.limit ?? 50)));
 
-  const total = links.length;
-  const active = links.filter((l) => l.status === "active").length;
-  const totalVisits = links.reduce((s, l) => s + l.visits, 0);
-  const totalConversions = links.reduce((s, l) => s + l.conversions, 0);
-  const conversionRate = totalVisits
-    ? (totalConversions / totalVisits) * 100
-    : 0;
+  const createMutation = useMutation({
+    mutationFn: xpApi.paymentLinks.create,
+    onSuccess: () => {
+      setCreating(false);
+      setPage(1);
+      void queryClient.invalidateQueries({ queryKey: ["payment-links"] });
+      toast.success("Payment link created");
+    },
+    onError: (error) => setFormError(errorText(error, "Unable to create the payment link.")),
+  });
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof xpApi.paymentLinks.update>[1] }) =>
+      xpApi.paymentLinks.update(id, data),
+    onSuccess: () => {
+      setEdit(null);
+      void queryClient.invalidateQueries({ queryKey: ["payment-links"] });
+      toast.success("Payment link updated");
+    },
+    onError: (error) => toast.error(errorText(error, "Unable to update the payment link.")),
+  });
 
-  // Create dialog
-  const [open, setOpen] = React.useState(false);
-  const [name, setName] = React.useState("");
-  const [amount, setAmount] = React.useState("");
-  const [currency, setCurrency] = React.useState<CurrencyCode>("EUR");
-  const [submitting, setSubmitting] = React.useState(false);
-
-  function reset() {
-    setName("");
-    setAmount("");
-    setCurrency("EUR");
+  function startCreate() {
+    setForm({ ...initialForm, storeId: stores[0]?.id ?? "" });
+    setFormError("");
+    setCreating(true);
   }
 
-  async function handleCreate() {
-    if (!name.trim() || !amount) {
-      toast.error("Name and amount are required");
+  function change<K extends keyof Form>(field: K, value: Form[K]) {
+    setForm(current => ({ ...current, [field]: value }));
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!store || createMutation.isPending) return;
+    setFormError("");
+    const timestamp = form.expires ? new Date(form.expires) : null;
+    if (timestamp && (!Number.isFinite(timestamp.getTime()) || timestamp <= new Date())) {
+      setFormError("Choose a future expiration.");
       return;
     }
-    setSubmitting(true);
-    await new Promise((r) => setTimeout(r, 350));
-    const slug = Math.random().toString(36).slice(2, 6).toUpperCase();
-    toast.success(`Link "${name}" created`, {
-      description: `checkout.xpay.expert/l/${slug}`,
+
+    const digits = store.paymentLinkFractionDigits ?? 2;
+    const variable = form.kind === "fixed" && form.variable;
+    const amount = parseMinor(form.amount, digits);
+    const min = parseMinor(form.min, digits);
+    const max = parseMinor(form.max, digits);
+    const maxUses = form.kind === "fixed" && form.maxUses ? Number(form.maxUses) : undefined;
+
+    if (variable ? min === null || max === null || max < min : amount === null) {
+      setFormError("Enter valid amounts. The smallest allowed amount is 50 minor units.");
+      return;
+    }
+
+    createMutation.mutate({
+      storeId: store.id, name: form.name, currency: store.currency, kind: form.kind,
+      description: form.description || undefined, externalReference: form.reference || undefined,
+      expiresAt: timestamp?.toISOString(), maxUses,
+      ...(variable ? { minAmountMinor: min!, maxAmountMinor: max! } : { amountMinor: amount! }),
     });
-    setSubmitting(false);
-    setOpen(false);
-    reset();
   }
 
-  function copyUrl(url: string) {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(`https://${url}`).catch(() => {});
-    }
-    toast.success("Copied", { description: url });
-  }
+  const selector = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
+  const numberMode = (store?.paymentLinkFractionDigits ?? 2) === 0 ? "numeric" : "decimal";
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t("nav.paymentLinks")}
-        description="No-code checkout links you can share anywhere."
-        actions={
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="gap-1.5">
-                <Plus className="h-3.5 w-3.5" /> Create link
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Create payment link</DialogTitle>
-                <DialogDescription>
-                  Generate a shareable checkout link.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="flex flex-col gap-4 py-2">
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="pl-name">Name</Label>
-                  <Input
-                    id="pl-name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Pro Upgrade"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="flex flex-col gap-2">
-                    <Label htmlFor="pl-amount">Amount</Label>
-                    <Input
-                      id="pl-amount"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      placeholder="99.00"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <Label>Currency</Label>
-                    <Select
-                      value={currency}
-                      onValueChange={(v) => setCurrency(v as CurrencyCode)}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CURRENCIES.map((c) => (
-                          <SelectItem key={c.code} value={c.code}>
-                            <span className="mr-1.5">{c.flag}</span> {c.code}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </div>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button onClick={handleCreate} disabled={submitting}>
-                  {submitting ? "Creating…" : "Create link"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        }
-      />
+      <PageHeader title={t("nav.paymentLinks")} description="Create and manage hosted checkout links."
+        actions={<Button size="sm" onClick={startCreate} disabled={query.isLoading || query.isError || !stores.length}>
+          <Plus className="size-4" /> Create link
+        </Button>} />
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {isLoading ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 rounded-xl" />
-          ))
-        ) : (
-          <>
-            <StatCard
-              label="Total links"
-              value={total}
-              icon={Link2}
-              accent="blue"
-              format={(n) => formatNumber(n)}
-            />
-            <StatCard
-              label="Active"
-              value={active}
-              icon={CheckCircle2}
-              accent="green"
-              format={(n) => formatNumber(n)}
-            />
-            <StatCard
-              label="Total visits"
-              value={totalVisits}
-              icon={MousePointerClick}
-              accent="violet"
-              format={(n) => formatNumber(n)}
-            />
-            <StatCard
-              label="Conversion rate"
-              value={conversionRate}
-              icon={Target}
-              accent="amber"
-              format={(n) => formatPercent(n, 2)}
-            />
-          </>
-        )}
-      </div>
-
-      {/* Table */}
-      <Card className="border-border/60 bg-card/60 p-5 backdrop-blur-xl">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold">All payment links</h3>
-            <p className="text-xs text-muted-foreground">
-              Shareable checkout URLs with live conversion metrics
-            </p>
-          </div>
-        </div>
-
-        {isLoading ? (
-          <div className="flex flex-col gap-2">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
+      <Card className="gap-0 border-border/60 p-5">
+        {query.isLoading ? <Skeleton className="h-32 w-full" /> : query.isError ? (
+          <div className="py-6">
+            <p role="alert" className="text-sm text-muted-foreground">{errorText(query.error, "Unable to load payment links.")}</p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => void query.refetch()}>Retry</Button>
           </div>
         ) : links.length === 0 ? (
-          <EmptyState
-            icon={Link2}
-            title="No payment links yet"
-            description="Create your first link to start accepting payments without code."
-          />
+          <EmptyState icon={Link2} title="No payment links yet"
+            description={stores.length ? "Create a link for an active store." : "An active store is required to create payment links."} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border/60 text-left text-xs text-muted-foreground">
-                  <th className="pb-2 font-medium">Name</th>
-                  <th className="pb-2 font-medium">URL</th>
-                  <th className="pb-2 text-right font-medium">Amount</th>
-                  <th className="pb-2 font-medium">Status</th>
-                  <th className="pb-2 text-right font-medium">Visits</th>
-                  <th className="pb-2 text-right font-medium">Conv.</th>
-                  <th className="pb-2 text-right font-medium">Rate</th>
-                  <th className="pb-2 font-medium">Created</th>
-                  <th className="pb-2 text-right font-medium">Actions</th>
+            <table className="w-full min-w-[800px] text-left text-sm">
+              <thead className="border-b text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-3 font-medium">Name / Store</th><th className="py-3 font-medium">Amount</th>
+                  <th className="py-3 font-medium">Status</th><th className="py-3 font-medium">Sessions</th>
+                  <th className="py-3 font-medium">Paid</th><th className="py-3 font-medium">Expires</th>
+                  <th className="py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
-              <tbody>
-                {links.map((l, i) => {
-                  const rate = l.visits
-                    ? (l.conversions / l.visits) * 100
-                    : 0;
-                  return (
-                    <motion.tr
-                      key={l.id}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.3, delay: i * 0.03 }}
-                      className="border-b border-border/30 transition hover:bg-muted/30"
-                    >
-                      <td className="py-3 font-medium">{l.name}</td>
-                      <td className="py-3">
-                        <button
-                          type="button"
-                          onClick={() => copyUrl(l.url)}
-                          className="group inline-flex max-w-[220px] items-center gap-1.5 font-mono text-xs text-primary transition hover:underline"
-                          title={l.url}
-                        >
-                          <span className="truncate">{l.url}</span>
-                          <Copy className="h-3 w-3 shrink-0 opacity-60 transition group-hover:opacity-100" />
-                        </button>
-                      </td>
-                      <td className="py-3 text-right">
-                        <CurrencyBadge currency={l.currency} amount={l.amount} />
-                      </td>
-                      <td className="py-3">
-                        <StatusBadge status={l.status} />
-                      </td>
-                      <td className="py-3 text-right font-mono tabular-nums">
-                        {formatNumber(l.visits)}
-                      </td>
-                      <td className="py-3 text-right font-mono tabular-nums">
-                        {formatNumber(l.conversions)}
-                      </td>
-                      <td className="py-3 text-right font-mono tabular-nums text-muted-foreground">
-                        {formatPercent(rate, 1)}
-                      </td>
-                      <td className="py-3 text-xs text-muted-foreground">
-                        {formatDate(l.createdAt)}
-                      </td>
-                      <td className="py-3 text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7"
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onSelect={() => copyUrl(l.url)}
-                            >
-                              <Copy className="mr-2 h-3.5 w-3.5" /> Copy URL
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onSelect={() =>
-                                window.open(`https://${l.url}`, "_blank")
-                              }
-                            >
-                              <ExternalLink className="mr-2 h-3.5 w-3.5" /> Open
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onSelect={() =>
-                                toast.success(
-                                  l.status === "active"
-                                    ? "Link deactivated"
-                                    : "Link activated",
-                                )
-                              }
-                            >
-                              <Power className="mr-2 h-3.5 w-3.5" />
-                              {l.status === "active"
-                                ? "Deactivate"
-                                : "Activate"}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onSelect={() => toast.success("Link deleted")}
-                              className="text-rose-400 focus:bg-rose-500/10 focus:text-rose-400"
-                            >
-                              <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </td>
-                    </motion.tr>
-                  );
-                })}
+              <tbody className="divide-y divide-border/60">
+                {links.map(link => (
+                  <tr key={link.id}>
+                    <td className="py-3 pr-4">
+                      <p className="font-medium">{link.name}</p>
+                      <p className="text-xs text-muted-foreground">{link.storeName} · {link.kind === "dynamic" ? "Single use" : "Reusable"}</p>
+                    </td>
+                    <td className="py-3 pr-4">{amountLabel(link)}</td>
+                    <td className="py-3 capitalize">{link.status}</td>
+                    <td className="py-3 tabular-nums">{link.uses}{link.maxUses !== null ? ` / ${link.maxUses}` : ""}</td>
+                    <td className="py-3 tabular-nums">{link.conversions}</td>
+                    <td className="py-3">{link.expiresAt ? new Date(link.expiresAt).toLocaleString() : "—"}</td>
+                    <td className="py-3">
+                      <div className="flex justify-end gap-1">
+                        <Button asChild variant="ghost" size="icon">
+                          <a href={link.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${link.name}`}>
+                            <ArrowUpRight className="size-4" />
+                          </a>
+                        </Button>
+                        <Button variant="ghost" size="icon" aria-label={`Copy ${link.name} URL`} onClick={() => {
+                          void navigator.clipboard.writeText(link.url).then(() => toast.success("Link copied"), () => toast.error("Unable to copy link"));
+                        }}><Copy className="size-4" /></Button>
+                        <Button variant="ghost" size="icon" aria-label={`Share ${link.name}`} onClick={() => void share(link)}>
+                          <Share2 className="size-4" />
+                        </Button>
+                        <Button asChild variant="ghost" size="icon">
+                          <a href={`${link.url}/qr`} target="_blank" rel="noopener noreferrer" aria-label={`Show ${link.name} QR code`}>
+                            <QrCode className="size-4" />
+                          </a>
+                        </Button>
+                        <Button variant="ghost" size="icon" aria-label={`Edit ${link.name}`} onClick={() => setEdit(link)}>
+                          <Pencil className="size-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
+        {!query.isError && pages > 1 && (
+          <div className="mt-4 flex items-center justify-end gap-3 text-sm">
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</Button>
+            <span>Page {page} of {pages}</span>
+            <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => setPage(value => value + 1)}>Next</Button>
+          </div>
+        )}
       </Card>
+
+      <Dialog open={creating} onOpenChange={(open) => { if (!createMutation.isPending) setCreating(open); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Create payment link</DialogTitle>
+            <DialogDescription>A single-use link is reserved by its first checkout session. Reusable links create a new session per redemption.</DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-4" onSubmit={submit}>
+            <Label className="grid gap-2">Store
+              <select value={form.storeId} onChange={e => change("storeId", e.target.value)} className={selector} required>
+                {stores.map(item => <option value={item.id} key={item.id}>{item.name} ({item.currency})</option>)}
+              </select>
+            </Label>
+            <Label className="grid gap-2">Link type
+              <select value={form.kind} onChange={e => change("kind", e.target.value as Form["kind"])} className={selector}>
+                <option value="fixed">Reusable</option><option value="dynamic">Single use</option>
+              </select>
+            </Label>
+            <Label className="grid gap-2">Name <Input value={form.name} onChange={e => change("name", e.target.value)} maxLength={120} required /></Label>
+            <Label className="grid gap-2">Description <Input value={form.description} onChange={e => change("description", e.target.value)} maxLength={500} /></Label>
+            <Label className="grid gap-2">External reference <Input value={form.reference} onChange={e => change("reference", e.target.value)} maxLength={128} /></Label>
+            {form.kind === "fixed" && (
+              <Label className="flex gap-2">
+                <input type="checkbox" checked={form.variable} onChange={e => change("variable", e.target.checked)} />
+                Let the customer choose the amount
+              </Label>
+            )}
+            {form.kind === "fixed" && form.variable ? (
+              <div className="grid grid-cols-2 gap-3">
+                <Label className="grid gap-2">Minimum ({store?.currency}) <Input inputMode={numberMode} value={form.min} onChange={e => change("min", e.target.value)} required /></Label>
+                <Label className="grid gap-2">Maximum ({store?.currency}) <Input inputMode={numberMode} value={form.max} onChange={e => change("max", e.target.value)} required /></Label>
+              </div>
+            ) : <Label className="grid gap-2">Amount ({store?.currency})
+              <Input inputMode={numberMode} value={form.amount} onChange={e => change("amount", e.target.value)} required />
+            </Label>}
+            <Label className="grid gap-2">Expiration {form.kind === "fixed" && "(optional)"}
+              <Input type="datetime-local" value={form.expires} onChange={e => change("expires", e.target.value)} required={form.kind === "dynamic"} />
+            </Label>
+            {form.kind === "fixed" && <Label className="grid gap-2">Maximum sessions (optional)
+              <Input type="number" min={1} max={1000000} value={form.maxUses} onChange={e => change("maxUses", e.target.value)} />
+            </Label>}
+            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+            <Button type="submit" disabled={!store || createMutation.isPending}>{createMutation.isPending ? "Creating…" : "Create link"}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!edit} onOpenChange={(open) => { if (!open && !updateMutation.isPending) setEdit(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit payment link</DialogTitle>
+            <DialogDescription>Update its description or stop new checkouts. Existing sessions retain their original amounts.</DialogDescription>
+          </DialogHeader>
+          {edit && <form className="grid gap-4" onSubmit={(event) => {
+            event.preventDefault();
+            updateMutation.mutate({ id: edit.id, data: { name: edit.name, description: edit.description ?? "", active: edit.active } });
+          }}>
+            <Label className="grid gap-2">Name <Input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} maxLength={120} required /></Label>
+            <Label className="grid gap-2">Description <Input value={edit.description ?? ""} onChange={e => setEdit({ ...edit, description: e.target.value })} maxLength={500} /></Label>
+            <Label className="flex gap-2"><input type="checkbox" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /> Accept new sessions</Label>
+            <Button type="submit" disabled={updateMutation.isPending}>Save changes</Button>
+          </form>}
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }

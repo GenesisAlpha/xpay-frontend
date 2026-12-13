@@ -32,7 +32,7 @@ export function LanguageSwitcher({
             "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition hover:bg-muted/60 hover:text-foreground",
             className
           )}
-          aria-label="Change language"
+          aria-label={`${variant === "full" ? current.native : locale.toUpperCase()} · Change language`}
         >
           <Globe className="h-4 w-4" />
           {variant === "full" && (

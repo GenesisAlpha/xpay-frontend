@@ -23,11 +23,11 @@ import {
   Building2,
   ScrollText,
   Server,
-  Flag,
   Activity,
-  Cpu,
   Gauge,
   Landmark,
+  GitBranch,
+  Ticket,
 } from "lucide-react";
 
 export interface NavItem {
@@ -53,6 +53,7 @@ export const merchantNav: NavSection[] = [
     items: [
       { id: "dashboard", label: "Dashboard", tKey: "nav.dashboard", icon: LayoutDashboard },
       { id: "analytics", label: "Analytics", tKey: "nav.analytics", icon: BarChart3 },
+      { id: "observer", label: "Observer", tKey: "nav.observer", icon: Activity },
       { id: "risk", label: "Risk Center", tKey: "nav.risk", icon: ShieldCheck },
     ],
   },
@@ -71,6 +72,7 @@ export const merchantNav: NavSection[] = [
     items: [
       { id: "stores", label: "Stores", tKey: "nav.stores", icon: Store },
       { id: "payment-methods", label: "Payment Methods", icon: CreditCard },
+      { id: "routing-preview", label: "Checkout routing", tKey: "nav.checkoutRouting", icon: GitBranch },
       { id: "products", label: "Products", tKey: "nav.products", icon: Package },
       { id: "customers", label: "Customers", tKey: "nav.customers", icon: Users },
       { id: "subscriptions", label: "Subscriptions", tKey: "nav.subscriptions", icon: Repeat },
@@ -90,6 +92,7 @@ export const merchantNav: NavSection[] = [
     id: "system", label: "System", tKey: "sec.system",
     items: [
       { id: "settings", label: "Settings", tKey: "nav.settings", icon: Settings },
+      { id: "commercial", label: "Plans and access", tKey: "nav.commercial", icon: Ticket },
       { id: "support", label: "Support", tKey: "nav.support", icon: LifeBuoy },
     ],
   },
@@ -101,6 +104,7 @@ export const adminNav: NavSection[] = [
     items: [
       { id: "admin-dashboard", label: "Overview", tKey: "nav.adminDashboard", icon: LayoutDashboard },
       { id: "admin-merchants", label: "Merchants", tKey: "nav.adminMerchants", icon: Building2 },
+      { id: "admin-commercial", label: "Plans and licenses", tKey: "nav.adminCommercial", icon: Ticket },
       { id: "admin-kyc", label: "KYC Queue", tKey: "nav.adminKyc", icon: ScrollText },
       { id: "admin-treasury", label: "Treasury", tKey: "nav.adminTreasury", icon: Landmark },
       { id: "admin-revenue", label: "Revenue", tKey: "nav.adminRevenue", icon: Banknote },
@@ -110,20 +114,7 @@ export const adminNav: NavSection[] = [
     id: "ops", label: "Operations", tKey: "sec.ops",
     items: [
       { id: "admin-gateways", label: "Gateways", tKey: "nav.adminGateways", icon: Server },
-      { id: "admin-risk", label: "Risk", tKey: "nav.adminRisk", icon: ShieldCheck },
-      { id: "admin-analytics", label: "Platform Analytics", tKey: "nav.adminAnalytics", icon: BarChart3 },
-      { id: "admin-support", label: "Support", tKey: "nav.adminSupport", icon: LifeBuoy },
-    ],
-  },
-  {
-    id: "infra", label: "Infrastructure", tKey: "sec.infra",
-    items: [
       { id: "admin-health", label: "System Health", tKey: "nav.adminHealth", icon: Gauge },
-      { id: "admin-workers", label: "Workers", tKey: "nav.adminWorkers", icon: Cpu },
-      { id: "admin-queues", label: "Queues", tKey: "nav.adminQueues", icon: Activity },
-      { id: "admin-logs", label: "Logs", tKey: "nav.adminLogs", icon: FileText },
-      { id: "admin-flags", label: "Feature Flags", tKey: "nav.adminFlags", icon: Flag },
-      { id: "admin-compliance", label: "Compliance", tKey: "nav.adminCompliance", icon: ShieldCheck },
     ],
   },
 ];

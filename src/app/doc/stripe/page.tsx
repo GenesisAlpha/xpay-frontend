@@ -35,7 +35,7 @@ export default function StripeCompatibleDocsPage() {
             </div>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Mantenha o contrato Stripe. Troque o routing.</h1>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Payment Intents via XPay Expert e Stripe.js / Payment Element no browser. A Store resolve routing e GatewayVault; o fluxo de cartão já foi certificado em TEST e LIVE.
+              Payment Intents via XPay Expert e Stripe.js / Payment Element no browser. A Store resolve routing e GatewayVault; valide a integração no ambiente de teste da sua Store.
             </p>
           </div>
         </div>

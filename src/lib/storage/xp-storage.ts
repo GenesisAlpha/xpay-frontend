@@ -14,7 +14,6 @@ export const XP_STORAGE_KEYS = {
 
 export const LEGACY_STORAGE_KEYS = [
   "xp-auth",
-  "xp-local",
   "xp-legacy-auth",
   "auth-storage",
   "xp-store",
@@ -28,16 +27,41 @@ export const APP_STORAGE_VERSION = "2026.07.15.2";
 /** Remove all legacy auth-related keys. Does NOT touch preferences. */
 export function removeLegacyAuthStorage(): void {
   if (typeof window === "undefined") return;
-  for (const key of LEGACY_STORAGE_KEYS) {
-    localStorage.removeItem(key);
-  }
+  try {
+    for (const key of LEGACY_STORAGE_KEYS) localStorage.removeItem(key);
+  } catch {}
 }
 
 /** Clear ONLY authentication storage (xp-auth-v2 + legacy). Preserves preferences, locale, theme. */
 export function clearAuthenticationStorage(): void {
   if (typeof window === "undefined") return;
-  localStorage.removeItem(XP_STORAGE_KEYS.auth);
+  try { localStorage.removeItem(XP_STORAGE_KEYS.auth); } catch {}
+  try { sessionStorage.removeItem(XP_STORAGE_KEYS.auth); } catch {}
   removeLegacyAuthStorage();
+}
+
+export function readAuthenticationStorage(): { value: string | null; persistent: boolean } {
+  if (typeof window === "undefined") return { value: null, persistent: false };
+  try {
+    const sessionValue = sessionStorage.getItem(XP_STORAGE_KEYS.auth);
+    if (sessionValue) return { value: sessionValue, persistent: false };
+    const diskValue = localStorage.getItem(XP_STORAGE_KEYS.auth);
+    return { value: diskValue, persistent: Boolean(diskValue) };
+  } catch {
+    return { value: null, persistent: false };
+  }
+}
+
+export function writeAuthenticationStorage(value: string, persistent: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    const storage = persistent ? localStorage : sessionStorage;
+    const otherStorage = persistent ? sessionStorage : localStorage;
+    storage.setItem(XP_STORAGE_KEYS.auth, value);
+    if (persistent) otherStorage.removeItem(XP_STORAGE_KEYS.auth);
+  } catch {
+    // Keep in-memory auth usable when client storage is unavailable.
+  }
 }
 
 /** Save a preference value (theme, locale, etc). */
@@ -89,12 +113,14 @@ export function setWorkspaceStoreId(storeId: string | null): void {
  */
 export function migrateClientStorage(): void {
   if (typeof window === "undefined") return;
-  const currentVersion = localStorage.getItem(XP_STORAGE_KEYS.appVersion);
-  if (currentVersion !== APP_STORAGE_VERSION) {
-    // Version changed — clear auth only, preserve everything else
-    clearAuthenticationStorage();
-    localStorage.setItem(XP_STORAGE_KEYS.appVersion, APP_STORAGE_VERSION);
+  try {
+    const currentVersion = localStorage.getItem(XP_STORAGE_KEYS.appVersion);
+    if (currentVersion !== APP_STORAGE_VERSION) {
+      clearAuthenticationStorage();
+      localStorage.setItem(XP_STORAGE_KEYS.appVersion, APP_STORAGE_VERSION);
+    }
+    removeLegacyAuthStorage();
+  } catch {
+    // Private browsing or browser policy can restrict local storage.
   }
-  // Always clean legacy keys (in case they were left from a previous session)
-  removeLegacyAuthStorage();
 }

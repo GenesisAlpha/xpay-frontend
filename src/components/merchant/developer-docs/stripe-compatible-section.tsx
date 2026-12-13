@@ -54,7 +54,7 @@ const response = await fetch(
 if (!response.ok) throw new Error("XPay Expert_PAYMENT_INTENT_CREATE_FAILED");
 const intent = await response.json();
 
-// Persist intent.id + intent.metadata.XPay Expert_transaction_id server-side.
+// Persist intent.id + intent.metadata.xpay_transaction_id server-side.
 
 // Browser: Stripe.js uses only the Store's browser-safe pk_*.
 const stripe = Stripe("pk_test_xxxxxxxxx");
@@ -68,15 +68,15 @@ export function StripeCompatibleSection() {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-xl font-semibold tracking-tight">Stripe-compatible Direct API</h2>
         <Badge variant="outline" className="border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
-          TEST + LIVE E2E CERTIFIED
+          PAYMENT INTENTS
         </Badge>
       </div>
 
       <p className="max-w-4xl text-sm leading-6 text-muted-foreground">
         Compatibilidade para projetos baseados em Stripe v1 Payment Intents. O request continua form-encoded,
-        a autenticação server-side usa uma chave XPay Expert da Store e o routing segue a configuração
-        ProviderAccount → ProviderConnection → GatewayVault. O fluxo de cartão foi validado end-to-end em TEST
-        e num pagamento LIVE controlado, incluindo webhook Stripe verificado, Finance Core e WalletMovement.
+        a autenticação no servidor usa uma chave XPAY da Store e a seleção da credencial usa a
+        configuração de routing e o cofre. Confirme os métodos disponíveis e o comportamento no
+        ambiente de teste da Store antes de publicar.
       </p>
 
       <div className="grid gap-3 md:grid-cols-3">
@@ -107,11 +107,11 @@ export function StripeCompatibleSection() {
         <div className="flex items-start gap-3">
           <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-400" />
           <div>
-            <h3 className="text-sm font-semibold text-emerald-300">Fluxo certificado</h3>
+            <h3 className="text-sm font-semibold text-emerald-300">Confirmação da operação</h3>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Create PaymentIntent → Transaction XPay Expert → <code>XPay Expert_transaction_id</code> → confirmação
+              Create PaymentIntent → Transaction XPay Expert → <code>xpay_transaction_id</code> → confirmação
               Stripe.js → webhook Stripe verificado → Transaction <code>succeeded</code> → fee/net → WalletMovement
-              exatamente uma vez. Retries do create usam <code>Idempotency-Key</code> estável.
+              quando aplicável. Repetições do pedido usam <code>Idempotency-Key</code> estável.
             </p>
           </div>
         </div>

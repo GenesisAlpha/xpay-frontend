@@ -4,16 +4,17 @@ import { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { XP_STORAGE_KEYS } from "../src/lib/storage/xp-storage";
 
 const storage = new Map<string, string>();
-const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-
-Object.defineProperty(globalThis, "localStorage", {
-  configurable: true,
-  value: {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => storage.set(key, value),
-    removeItem: (key: string) => storage.delete(key),
-  },
+const tabStorage = new Map<string, string>();
+const browserStorage = (values: Map<string, string>) => ({
+  getItem: (key: string) => values.get(key) ?? null,
+  setItem: (key: string, value: string) => values.set(key, value),
+  removeItem: (key: string) => values.delete(key),
 });
+const globals = { window: {}, localStorage: browserStorage(storage), sessionStorage: browserStorage(tabStorage) };
+const originalGlobals = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals)) {
+  Object.defineProperty(globalThis, key, { configurable: true, value });
+}
 
 const { api } = await import("../src/lib/api/client");
 const { getMemRefresh, getMemToken, setMemAuth, useAuth } = await import("../src/stores/auth");
@@ -38,11 +39,14 @@ afterEach(() => {
   api.defaults.adapter = originalAdapter;
   useAuth.getState().clearSession();
   storage.clear();
+  tabStorage.clear();
 });
 
 after(() => {
-  if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
-  else Reflect.deleteProperty(globalThis, "localStorage");
+  for (const [key, original] of originalGlobals) {
+    if (original) Object.defineProperty(globalThis, key, original);
+    else Reflect.deleteProperty(globalThis, key);
+  }
 });
 
 test("concurrent 401s share one refresh and retry with the persisted new token", async () => {
@@ -75,7 +79,8 @@ test("concurrent 401s share one refresh and retry with the persisted new token",
   assert.equal(getMemRefresh(), "new-token");
   assert.equal(useAuth.getState().accessToken, "new-token");
   assert.equal(useAuth.getState().refreshToken, "new-token");
-  const persisted = JSON.parse(storage.get(XP_STORAGE_KEYS.auth) ?? "{}").state;
+  assert.equal(storage.has(XP_STORAGE_KEYS.auth), false);
+  const persisted = JSON.parse(tabStorage.get(XP_STORAGE_KEYS.auth) ?? "{}").state;
   assert.equal(persisted?.accessToken, "new-token");
   assert.equal(persisted?.refreshToken, "new-token");
 });

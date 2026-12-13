@@ -21,22 +21,22 @@ const geistMono = localFont({
 });
 
 const SITE_URL = "https://xpay.expert";
-const APP_NAME = "XPay Expert";
+const APP_NAME = "XPay.Expert";
 const APP_DESCRIPTION =
-  "XPay Expert is the global payments infrastructure platform for orchestration, multi-currency ledger, instant settlements, FX, treasury and risk. Accept cards, Pix, MB WAY, Apple Pay and Google Pay with one unified API.";
+  "Observe transações, configure o checkout e acompanhe o ciclo dos pagamentos com a infraestrutura XPay.Expert.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "XPay Expert — Global Payments Infrastructure",
-    template: "%s · XPay Expert",
+    default: "XPay.Expert — Global Payment Infrastructure",
+    template: "%s · XPay.Expert",
   },
   description: APP_DESCRIPTION,
   applicationName: APP_NAME,
   generator: "Next.js",
   keywords: [
     "XPay",
-    "XPay Expert",
+    "XPay.Expert",
     "payments",
     "payment API",
     "fintech",
@@ -50,14 +50,12 @@ export const metadata: Metadata = {
     "payment processing",
     "merchant account",
     "payment orchestration",
-    "PCI DSS",
-    "SOC 2",
   ],
-  authors: [{ name: "XPay Expert", url: SITE_URL }],
-  creator: "XPay Expert",
-  publisher: "XPay Expert",
+  authors: [{ name: "XPay.Expert", url: SITE_URL }],
+  creator: "XPay.Expert",
+  publisher: "XPay.Expert",
   category: "Finance",
-  classification: "Financial Services / Global Payments Infrastructure",
+  classification: "Financial Services / Global Payment Infrastructure",
 
   alternates: {
     canonical: SITE_URL,
@@ -76,15 +74,15 @@ export const metadata: Metadata = {
     alternateLocale: ["pt_BR", "fr_FR", "es_ES"],
     url: SITE_URL,
     siteName: APP_NAME,
-    title: "XPay Expert — Global Payments Infrastructure",
+    title: "XPay.Expert — Global Payment Infrastructure",
     description: APP_DESCRIPTION,
     images: [
       {
-        url: "/xpay-logo.jpg",
-        width: 1024,
-        height: 1024,
-        alt: "XPay Expert — Global Payments Infrastructure",
-        type: "image/jpeg",
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "XPay.Expert — Global Payment Infrastructure",
+        type: "image/png",
       },
     ],
   },
@@ -93,9 +91,9 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     site: "@xpayexpert",
     creator: "@xpayexpert",
-    title: "XPay Expert — Global Payments Infrastructure",
+    title: "XPay.Expert — Global Payment Infrastructure",
     description: APP_DESCRIPTION,
-    images: ["/xpay-logo.jpg"],
+    images: ["/og-image.png"],
   },
 
   robots: {
@@ -114,9 +112,9 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/xpay-logo.jpg", type: "image/jpeg" },
+      { url: "/favicon-32.png", type: "image/png" },
     ],
-    apple: [{ url: "/xpay-logo.jpg", type: "image/jpeg" }],
+    apple: [{ url: "/apple-touch-icon.png", type: "image/png" }],
     shortcut: ["/favicon.svg"],
   },
 
@@ -126,7 +124,7 @@ export const metadata: Metadata = {
     capable: true,
     title: APP_NAME,
     statusBarStyle: "default",
-    startupImage: ["/xpay-logo.jpg"],
+
   },
 
   formatDetection: {
@@ -137,14 +135,14 @@ export const metadata: Metadata = {
 
   other: {
     "application-name": APP_NAME,
-    "theme-color": "#ffffff",
+
   },
 };
 
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1120" },
+    { media: "(prefers-color-scheme: dark)", color: "#080c09" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -160,9 +158,9 @@ const jsonLd = {
     {
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
-      name: "XPay Expert",
+      name: "XPay.Expert",
       url: SITE_URL,
-      logo: `${SITE_URL}/xpay-logo.jpg`,
+      logo: `${SITE_URL}/icon-512.png`,
       description: APP_DESCRIPTION,
     },
     {
@@ -173,19 +171,11 @@ const jsonLd = {
       applicationCategory: "FinanceApplication",
       operatingSystem: "Web, iOS, Android",
       description: APP_DESCRIPTION,
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "EUR",
-      },
       featureList: [
-        "Accept cards, Pix, MB WAY, Apple Pay, Google Pay and SEPA",
-        "Multi-currency wallets (EUR, USD, BRL, GBP)",
-        "FX & treasury management",
-        "Real-time risk engine with chargeback protection",
-        "Developer portal with API keys, webhooks and SDKs",
-        "Commerce: stores, products, payment links, invoices, subscriptions",
-        "Admin platform: merchant management, global transactions, system health",
+        "Checkout sessions",
+        "Store management",
+        "Payment monitoring",
+        "Developer documentation and webhooks",
       ],
       publisher: { "@id": `${SITE_URL}/#organization` },
     },
@@ -195,11 +185,6 @@ const jsonLd = {
       url: SITE_URL,
       name: APP_NAME,
       publisher: { "@id": `${SITE_URL}/#organization` },
-      potentialAction: {
-        "@type": "SearchAction",
-        target: `${SITE_URL}/?q={search_term_string}`,
-        "query-input": "required name=search_term_string",
-      },
     },
   ],
 };
@@ -208,7 +193,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="pt" suppressHydrationWarning>
       <head>
         <script
           type="application/ld+json"

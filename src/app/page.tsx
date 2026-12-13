@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useAuth, XP_ONBOARDING_SESSION_KEY } from "@/stores/auth";
+import { useAuth } from "@/stores/auth";
 import { useUi } from "@/stores/ui";
 import { useI18n } from "@/lib/i18n";
 import { DashboardShell } from "@/components/dashboard/shell";
@@ -49,35 +49,38 @@ export default function Home() {
   const hydrated = useAuth((s) => s.hydrated);
   const sessionChecked = useAuth((s) => s.sessionChecked);
   const networkError = useAuth((s) => s.networkError);
+  const onboardingPending = useAuth((s) => s.onboardingPending);
+  const sessionExpired = useAuth((s) => s.sessionExpired);
   const retrySession = useAuth((s) => s.retrySession);
   const appView = useUi((s) => s.appView);
   const setAppView = useUi((s) => s.setAppView);
   const activeMerchantView = useUi((s) => s.activeMerchantView);
   const activeAdminView = useUi((s) => s.activeAdminView);
   const detectLocale = useI18n((s) => s.detect);
-  const [mounted, setMounted] = React.useState(false);
-  const [wasAuthenticated, setWasAuthenticated] = React.useState(false);
-
-  React.useEffect(() => { hydrate(); detectLocale(); setMounted(true); }, []);
-
-  React.useEffect(() => { if (isAuthenticated) setWasAuthenticated(true); }, [isAuthenticated]);
 
   React.useEffect(() => {
-    if (mounted && sessionChecked && !isAuthenticated && wasAuthenticated) {
-      toast.info("A sua sessão expirou. Entre novamente.");
-      setWasAuthenticated(false);
+    const entry = new URLSearchParams(window.location.search).get("auth");
+    if (entry === "login" || entry === "register" || entry === "forgot") {
+      setAppView(entry);
     }
-  }, [mounted, sessionChecked, isAuthenticated, wasAuthenticated]);
+    hydrate();
+    detectLocale();
+  }, [detectLocale, hydrate, setAppView]);
 
   React.useEffect(() => {
-    if (mounted && sessionChecked && !isAuthenticated && (appView === "merchant" || appView === "admin")) {
-      setAppView("landing");
+    if (sessionExpired) {
+      toast.info("A sua sessão expirou. Entre novamente.", { id: "session-expired" });
+      setAppView("login");
     }
-  }, [mounted, sessionChecked, isAuthenticated, appView, setAppView]);
+  }, [sessionExpired, setAppView]);
 
-  if (!mounted) return <SplashScreen />;
+  React.useEffect(() => {
+    if (hydrated && sessionChecked && !isAuthenticated && (appView === "merchant" || appView === "admin")) {
+      setAppView(sessionExpired ? "login" : "landing");
+    }
+  }, [hydrated, sessionChecked, isAuthenticated, appView, sessionExpired, setAppView]);
 
-  if (networkError && !isAuthenticated) {
+  if (networkError) {
     return <NetworkErrorScreen onRetry={() => retrySession()} />;
   }
 
@@ -90,18 +93,13 @@ export default function Home() {
       return <ForcePasswordChange />;
     }
 
-    const isAdmin =
-      user.role?.toLowerCase() === "admin" ||
-      user.email?.toLowerCase() === "admin@xpay.expert";
+    const isAdmin = user.role === "admin";
 
     if (isAdmin && appView !== "merchant") {
       return (<DashboardShell mode="admin"><AdminViewRouter view={activeAdminView} /></DashboardShell>);
     }
 
-    const newMerchantOnboarding =
-      typeof window !== "undefined" && sessionStorage.getItem(XP_ONBOARDING_SESSION_KEY) === "1";
-
-    if (newMerchantOnboarding) {
+    if (onboardingPending) {
       return <MerchantOnboarding />;
     }
 
@@ -111,7 +109,7 @@ export default function Home() {
   if (!isAuthenticated && (appView === "merchant" || appView === "admin")) {
     return <SplashScreen />;
   }
-  if (appView === "login" || appView === "forgot" || appView === "reset") {
+  if (appView === "login" || appView === "register" || appView === "forgot") {
     return <AuthScreen />;
   }
 
