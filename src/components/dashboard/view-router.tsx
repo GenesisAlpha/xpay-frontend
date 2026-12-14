@@ -126,8 +126,26 @@ const adminPages: Record<string, React.ComponentType> = {
   "admin-health": lazy(() => import("@/components/admin/admin-health")),
 };
 
+// Release A: Gold presentation against the existing production API.
+// Re-enable only after the corresponding backend and checkout contracts are homologated.
+const pendingGoldViews = new Set(["observer", "routing-preview", "commercial", "payment-links", "admin-commercial"]);
+
+function PendingReleaseView() {
+  return (
+    <section className="rounded-xl border border-border bg-card p-8 text-card-foreground">
+      <h2 className="text-lg font-semibold">Disponível brevemente / Coming soon</h2>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Esta funcionalidade está em validação. Os pagamentos, transações e saldos existentes continuam disponíveis nas respetivas secções.
+      </p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        This feature is undergoing validation. Existing payments, transactions and balances remain accessible in their respective sections.
+      </p>
+    </section>
+  );
+}
+
 export function MerchantViewRouter({ view }: { view: string }) {
-  const Page = merchantPages[view] ?? merchantPages.dashboard;
+  const Page = pendingGoldViews.has(view) ? PendingReleaseView : (merchantPages[view] ?? merchantPages.dashboard);
   return (
     <ViewErrorBoundary viewKey={view}>
       <Page />
@@ -136,7 +154,7 @@ export function MerchantViewRouter({ view }: { view: string }) {
 }
 
 export function AdminViewRouter({ view }: { view: string }) {
-  const Page = adminPages[view] ?? adminPages["admin-dashboard"];
+  const Page = pendingGoldViews.has(view) ? PendingReleaseView : (adminPages[view] ?? adminPages["admin-dashboard"]);
   return (
     <ViewErrorBoundary viewKey={view}>
       <Page />
