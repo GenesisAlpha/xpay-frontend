@@ -39,6 +39,7 @@ const NAV_ITEMS = [
   { label: "Métodos", href: "#methods" },
   { label: "Developers", href: "#developers" },
   { label: "Segurança", href: "#security" },
+  { label: "Marketplace", href: "/services" },
   { label: "Suporte", href: "/support" },
 ] as const;
 

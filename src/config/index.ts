@@ -92,6 +92,7 @@ export const merchantNav: NavSection[] = [
     id: "system", label: "System", tKey: "sec.system",
     items: [
       { id: "settings", label: "Settings", tKey: "nav.settings", icon: Settings },
+      { id: "marketplace", label: "Marketplace", icon: Ticket },
       { id: "commercial", label: "Plans and access", tKey: "nav.commercial", icon: Ticket },
       { id: "support", label: "Support", tKey: "nav.support", icon: LifeBuoy },
     ],

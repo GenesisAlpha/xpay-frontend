@@ -101,6 +101,7 @@ const merchantPages: Record<string, React.ComponentType> = {
   stores: lazy(() => import("@/components/merchant/stores")),
   "payment-methods": lazy(() => import("@/components/merchant/payment-methods-vnext")),
   "routing-preview": lazy(() => import("@/components/merchant/routing-preview")),
+  marketplace: lazy(() => import("@/components/marketplace/merchant-marketplace")),
   commercial: lazy(() => import("@/components/merchant/commercial-access")),
   products: lazy(() => import("@/components/merchant/products")),
   customers: lazy(() => import("@/components/merchant/customers")),

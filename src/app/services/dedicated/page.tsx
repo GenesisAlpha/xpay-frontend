@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { CONTACTS } from "@/config/contacts";
+import { getMarketplace, formatOfferPrice } from "@/lib/marketplace/catalog";
+export const dynamic="force-dynamic";
 import {
   ArrowRight,
   BadgeCheck,
@@ -30,9 +33,9 @@ export const metadata: Metadata = {
   },
 };
 
-const WHATSAPP_NUMBER = "351925386409";
 
-const services = [
+
+const referenceServices = [
   {
     id: "uk",
     label: "EUR · Reino Unido",
@@ -103,14 +106,14 @@ const services = [
   },
 ] as const;
 
-function whatsappHref(title: string) {
-  const text = encodeURIComponent(
-    `Olá. Pretendo validar a contratação do serviço XPay Expert: ${title}.`
-  );
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`;
-}
+export default async function DedicatedServicesPage() {
+ const {offers,live}=await getMarketplace();
+ const services=offers.filter(o=>o.kind==="SERVICE").map(o=>({
+  id:o.slug,label:o.label,title:o.title,intro:o.description,
+  setup:o.prices.map(formatOfferPrice),premium:o.slug==="pt-premium",
+  items:referenceServices.find(r=>r.id===o.slug)?.items.filter(i=>!i.text.includes("5 estruturas")&&!i.text.includes("até 3 dias")&&!i.text.includes("D0/D1"))??[]
+ }));
 
-export default function DedicatedServicesPage() {
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_10%_0%,rgba(37,99,235,.14),transparent_30%),radial-gradient(circle_at_90%_5%,rgba(16,185,129,.08),transparent_25%)] bg-background text-foreground">
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:py-12">
@@ -123,12 +126,12 @@ export default function DedicatedServicesPage() {
             </div>
           </a>
           <a
-            href={`https://wa.me/${WHATSAPP_NUMBER}`}
+            href={CONTACTS.telegram.managerUrl}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium transition-colors hover:bg-muted"
           >
-            <MessageCircle className="h-4 w-4" /> Falar com a equipa
+            <MessageCircle className="h-4 w-4" /> Falar no Telegram
           </a>
         </header>
 
@@ -147,13 +150,14 @@ export default function DedicatedServicesPage() {
 
           <div className="rounded-3xl border border-primary/20 bg-primary/[0.05] p-6">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Gestão operacional</p>
-            <p className="mt-3 text-3xl font-semibold">20% da faturação processada</p>
+            <p className="mt-3 text-3xl font-semibold">20% da faturação processada — referência</p>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Inclui acompanhamento operacional e pode incluir o fluxo até BRL ou USDT, conforme a modalidade contratada e as condições aplicáveis à operação.
+              Condição comercial de referência, sujeita a contrato e validação. Não constitui garantia de processamento, conversão ou liquidação.
             </p>
           </div>
         </section>
 
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><a href="/services" className="text-sm font-medium text-primary underline">Voltar ao marketplace XPAY</a>{!live&&<p className="text-xs text-muted-foreground">Catálogo de referência · contratação online em preparação</p>}</div>
         <section className="grid gap-6 lg:grid-cols-2">
           {services.map((service) => (
             <article
@@ -166,7 +170,7 @@ export default function DedicatedServicesPage() {
                 </p>
                 {service.premium ? (
                   <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
-                    5 unidades disponíveis
+                    Sujeito a análise
                   </span>
                 ) : null}
               </div>
@@ -183,7 +187,7 @@ export default function DedicatedServicesPage() {
                     </span>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">Formas alternativas de pagamento; valores não cumulativos.</p>
+                <p className="mt-3 text-xs text-muted-foreground">Valores de referência em moedas alternativas, não cumulativos; contratação sujeita a confirmação.</p>
               </div>
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -197,12 +201,10 @@ export default function DedicatedServicesPage() {
 
               <div className="mt-auto pt-7">
                 <a
-                  href={whatsappHref(service.title)}
-                  target="_blank"
-                  rel="noreferrer"
+                  href={"/services/checkout/"+service.id}
                   className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-opacity hover:opacity-90 ${service.premium ? "bg-amber-500 text-black" : "bg-primary text-primary-foreground"}`}
                 >
-                  <MessageCircle className="h-4 w-4" /> Validar disponibilidade e contratação
+                  <MessageCircle className="h-4 w-4" /> Solicitar contratação
                 </a>
               </div>
             </article>
@@ -248,15 +250,15 @@ export default function DedicatedServicesPage() {
         <footer className="mt-10 flex flex-col gap-4 border-t border-border/60 py-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold">XPay Expert Dedicated Services</p>
-            <p className="mt-1 text-xs text-muted-foreground">Ativação e validação comercial · WhatsApp +351 925 386 409</p>
+            <p className="mt-1 text-xs text-muted-foreground">Ativação e validação comercial · Telegram @XPay_Manager</p>
           </div>
           <a
-            href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Olá. Pretendo receber informação sobre as estruturas dedicadas XPay Expert.")}`}
+            href={CONTACTS.telegram.managerUrl}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium hover:bg-muted"
           >
-            <MessageCircle className="h-4 w-4" /> Contactar XPay Expert
+            <MessageCircle className="h-4 w-4" /> Contactar no Telegram
           </a>
         </footer>
       </div>

@@ -112,7 +112,7 @@ export default function SupportPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {/* Telegram */}
             <motion.a
-              href={CONTACTS.telegram.channelUrl}
+              href={CONTACTS.telegram.managerUrl}
               target="_blank"
               rel="noopener"
               initial={{ opacity: 0, y: 16 }}
@@ -159,30 +159,7 @@ export default function SupportPage() {
               </Card>
             </motion.a>
 
-            {/* WhatsApp */}
-            <motion.a
-              href={CONTACTS.whatsapp.url}
-              target="_blank"
-              rel="noopener"
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1 }}
-              whileHover={{ y: -4 }}
-              className="block"
-            >
-              <Card className="h-full border-border/60 bg-card/60 p-6 backdrop-blur-xl transition hover:border-primary/40">
-                <div className="mb-3 grid h-10 w-10 place-items-center rounded-lg bg-emerald-500/10 text-emerald-400">
-                  <Phone className="h-5 w-5" />
-                </div>
-                <h3 className="text-sm font-semibold">WhatsApp</h3>
-                <p className="mt-1 text-xs text-muted-foreground">{CONTACTS.whatsapp.label}</p>
-                <p className="text-xs text-muted-foreground">Direct messaging</p>
-                <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
-                  Chat <ArrowRight className="h-3 w-3" />
-                </span>
-              </Card>
-            </motion.a>
+
 
             {/* Email */}
             <motion.a
