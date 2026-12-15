@@ -1,0 +1,16 @@
+"use client";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { requestData } from "@/lib/api/client";
+type Payment={requestStatus:string;fulfilledAt:string|null;payable:boolean;order:{state:string;orderReference:string;quoteExpiry:string;currency:string;amount:string}|null;paymentInstructions:{rail:string;beneficiary:string;iban?:string;pixKey?:string;pixCopyPaste?:string;network?:string;address?:string;asset?:string}|null};
+export default function PaymentStatus({id}:{id:string}){
+ const q=useQuery({queryKey:["marketplace-payment",id],queryFn:()=>requestData<Payment>({url:"marketplace/requests/"+id+"/payment"}),retry:false});
+ const [reference,setReference]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ async function declare(){if(!reference.trim()||busy||!q.data?.payable)return;setBusy(true);setError("");try{await requestData({url:"marketplace/requests/"+id+"/declare-payment",method:"POST",data:{reference:reference.trim()}});await q.refetch();}catch{setError("Não foi possível registar a declaração. Verifique o estado e tente novamente.");}finally{setBusy(false);}}
+ const data=q.data,p=data?.paymentInstructions;
+ if(q.isLoading)return <p className="mt-2 text-sm">A consultar...</p>;
+ if(!data)return <p className="mt-2 text-sm text-muted-foreground">Instruções indisponíveis. Contacte a equipa.</p>;
+ return <div className="mt-3 space-y-3 border-t border-border pt-3 text-sm"><p>Estado: {data.fulfilledAt?"Serviço concluído":data.order?.state==="payment_verified"?"Recebimento verificado":data.order?.state==="payment_declared"?"Pagamento declarado — em análise":data.order?.state==="awaiting_payment"?"Aguardando pagamento":data.requestStatus==="DECLINED"?"Pedido recusado":data.requestStatus==="CANCELLED"?"Pedido cancelado":"Em análise comercial"}</p>
+ {data.payable&&p&&data.order?<><div className="space-y-2 rounded-lg border border-border bg-background p-3 break-all"><strong>Instruções de pagamento XPAY</strong><p>Beneficiário: {p.beneficiary}</p><p>Montante: {Number(data.order.amount)/100} {data.order.currency}</p><p>Referência: {data.order.orderReference}</p>{p.iban&&<p>IBAN: {p.iban}</p>}{p.pixKey&&<p>Chave PIX: {p.pixKey}</p>}{p.pixCopyPaste&&<p>PIX copia e cola: {p.pixCopyPaste}</p>}{p.address&&<><p>Rede: {p.network}</p><p>Ativo: {p.asset}</p><p>Endereço: {p.address}</p></>}<p>Válido até {new Date(data.order.quoteExpiry).toLocaleString("pt-PT")}</p></div><label className="block">Referência do pagamento ou TXID<input value={reference} onChange={e=>setReference(e.target.value)} className="mt-1 w-full rounded border border-border bg-background p-2" maxLength={200}/></label><button disabled={busy||!reference.trim()} onClick={declare} className="rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50">{busy?"A registar...":"Já paguei"}</button><p className="text-muted-foreground">A declaração não confirma a receção dos fundos.</p></>:data.order?.state==="awaiting_payment"?<p className="text-muted-foreground">Instruções expiradas ou indisponíveis. Não efetue pagamentos sem confirmação.</p>:null}
+ {error&&<p role="alert" className="text-red-500">{error}</p>}<button type="button" onClick={()=>q.refetch()} className="text-primary underline">Atualizar estado</button></div>;
+}
