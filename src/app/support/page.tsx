@@ -112,7 +112,7 @@ export default function SupportPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {/* Telegram */}
             <motion.a
-              href={CONTACTS.telegram.managerUrl}
+              href={CONTACTS.telegram.supportUrl}
               target="_blank"
               rel="noopener"
               initial={{ opacity: 0, y: 16 }}
@@ -125,15 +125,23 @@ export default function SupportPage() {
                 <div className="mb-3 grid h-10 w-10 place-items-center rounded-lg bg-sky-500/10 text-sky-400">
                   <Send className="h-5 w-5" />
                 </div>
-                <h3 className="text-sm font-semibold">Telegram</h3>
-                <p className="mt-1 text-xs text-muted-foreground">Channel: {CONTACTS.telegram.channel}</p>
-                <p className="text-xs text-muted-foreground">Manager: {CONTACTS.telegram.manager}</p>
+                <h3 className="text-sm font-semibold">XPAY | Agente</h3>
+                <p className="mt-1 text-xs text-muted-foreground">{CONTACTS.telegram.helpBot} · {CONTACTS.telegram.helpBotEnabled ? "Atendimento" : "Em preparação"}</p>
+                <p className="text-xs text-muted-foreground">Contacto atual: {CONTACTS.telegram.supportLabel}</p>
                 <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
                   Open <ArrowRight className="h-3 w-3" />
                 </span>
               </Card>
             </motion.a>
 
+            <Card className="h-full border-border/60 bg-card/60 p-6">
+              <div className="mb-3 grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-5 w-5"/></div>
+              <h3 className="text-sm font-semibold">XpIA · Telegram</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{CONTACTS.telegram.xpiaBot}</p>
+              <p className="mt-2 text-xs text-muted-foreground">Catálogo, pedidos e acompanhamento da conta.</p>
+              {CONTACTS.telegram.xpiaBotEnabled ? <a href={CONTACTS.telegram.xpiaBotUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-xs font-medium text-primary">Abrir XpIA</a> : <p className="mt-3 text-xs text-muted-foreground">Em preparação</p>}
+            </Card>
+            {CONTACTS.telegram.channelEnabled && <a href={CONTACTS.telegram.channelUrl} target="_blank" rel="noopener noreferrer" className="block"><Card className="h-full p-6"><h3 className="text-sm font-semibold">Canal XPAY</h3><p className="mt-2 text-xs text-muted-foreground">Novidades e avisos oficiais.</p></Card></a>}
             {/* Discord */}
             <motion.a
               href={CONTACTS.discord.url}

@@ -12,54 +12,15 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { CONTACTS } from "@/config/contacts";
 
 // ---- Real contact links ----
 const CONTACT_CHANNELS = [
-  {
-    id: "whatsapp",
-    label: "WhatsApp",
-    value: "+62 9 9409-1930",
-    url: "https://wa.me/5562994091930",
-    desc: "Resposta rápida via mensagem direta.",
-    icon: MessageCircle,
-    accent: "text-emerald-400 bg-emerald-500/10",
-  },
-  {
-    id: "telegram-manager",
-    label: "Telegram Manager",
-    value: "@XPay Expert_Manager",
-    url: "https://t.me/XPay Expert_Manager",
-    desc: "Suporte direto com o gerente de conta.",
-    icon: Send,
-    accent: "text-sky-400 bg-sky-500/10",
-  },
-  {
-    id: "telegram-channel",
-    label: "Telegram Channel",
-    value: "@XPay_Digital",
-    url: "https://t.me/XPay_Digital",
-    desc: "Novidades, atualizações e avisos oficiais.",
-    icon: Send,
-    accent: "text-violet-400 bg-violet-500/10",
-  },
-  {
-    id: "telegram-group",
-    label: "Telegram Group",
-    value: "Comunidade XPay Expert",
-    url: "https://t.me/+U9MLAD55gpNhYjE5",
-    desc: "Discuta com outros merchants e a equipe.",
-    icon: Users,
-    accent: "text-amber-400 bg-amber-500/10",
-  },
-  {
-    id: "discord",
-    label: "Discord",
-    value: "discord.gg/QjubBwj7Z7",
-    url: "https://discord.gg/QjubBwj7Z7",
-    desc: "Canal de suporte e comunidade no Discord.",
-    icon: LifeBuoy,
-    accent: "text-indigo-400 bg-indigo-500/10",
-  },
+  {id:"telegram-help",label:"XPAY | Agente",value:CONTACTS.telegram.supportLabel,url:CONTACTS.telegram.supportUrl,desc:CONTACTS.telegram.helpBotEnabled?"Atendimento merchant.":"Novo agente em preparação; contacto atual da equipa.",icon:Send,accent:"text-sky-400 bg-sky-500/10"},
+  ...(CONTACTS.telegram.xpiaBotEnabled ? [{id:"telegram-xpia",label:"XpIA",value:CONTACTS.telegram.xpiaBot,url:CONTACTS.telegram.xpiaBotUrl,desc:"Catálogo e acompanhamento de pedidos.",icon:MessageCircle,accent:"text-emerald-400 bg-emerald-500/10"}] : []),
+  ...(CONTACTS.telegram.channelEnabled ? [{id:"telegram-channel",label:"Canal XPAY",value:CONTACTS.telegram.channel,url:CONTACTS.telegram.channelUrl,desc:"Novidades e avisos oficiais.",icon:Send,accent:"text-violet-400 bg-violet-500/10"}] : []),
+  {id:"discord",label:"Discord",value:CONTACTS.discord.label,url:CONTACTS.discord.url,desc:"Comunidade XPAY.",icon:LifeBuoy,accent:"text-indigo-400 bg-indigo-500/10"},
+  {id:"email",label:"Email",value:CONTACTS.email.address,url:CONTACTS.email.url,desc:"Contacto comercial e suporte.",icon:MessageCircle,accent:"text-amber-400 bg-amber-500/10"},
 ];
 
 const KB_LINKS = [
@@ -79,8 +40,8 @@ export default function SupportPage() {
         description="Entre em contato com a equipe XPay Expert e acesse recursos."
         actions={
           <Button variant="outline" size="sm" className="gap-1.5" asChild>
-            <a href="https://wa.me/5562994091930" target="_blank" rel="noreferrer">
-              <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+            <a href={CONTACTS.telegram.supportUrl} target="_blank" rel="noreferrer">
+              <MessageCircle className="h-3.5 w-3.5" /> Telegram
             </a>
           </Button>
         }
@@ -115,6 +76,7 @@ export default function SupportPage() {
         ))}
       </motion.div>
 
+      {!CONTACTS.telegram.xpiaBotEnabled && <Card className="p-5"><p className="font-semibold">XpIA · {CONTACTS.telegram.xpiaBot}</p><p className="mt-1 text-sm text-muted-foreground">Catálogo e acompanhamento de pedidos no Telegram em preparação.</p></Card>}
       {/* Tickets — Em preparação */}
       <Card className="border-border/60 bg-card/60 p-6 backdrop-blur-xl">
         <div className="flex flex-col items-center gap-3 py-8 text-center">
@@ -161,8 +123,7 @@ export default function SupportPage() {
           <div className="flex-1">
             <h3 className="text-sm font-semibold">Tempo de resposta</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              WhatsApp e Telegram: resposta em até 2 horas durante horário comercial (Seg–Sex, 09:00–22:00 UTC).
-              Tickets prioritários com impacto em produção são escalonados automaticamente.
+              Utilize o canal de atendimento para comunicar incidentes e acompanhar pedidos. Os novos bots estão sujeitos a ativação operacional.
             </p>
           </div>
         </div>

@@ -4,6 +4,15 @@
  */
 export const CONTACTS = {
   telegram: {
+    helpBot: "@HelpXPAY_BOT",
+    helpBotUrl: "https://t.me/HelpXPAY_BOT",
+    helpBotEnabled: process.env.NEXT_PUBLIC_XPAY_HELP_BOT_ENABLED === "true",
+    xpiaBot: "@XPayIA_bot",
+    xpiaBotUrl: "https://t.me/XPayIA_bot",
+    xpiaBotEnabled: process.env.NEXT_PUBLIC_XPAY_XPIA_BOT_ENABLED === "true",
+    channelEnabled: process.env.NEXT_PUBLIC_XPAY_TELEGRAM_CHANNEL_ENABLED === "true",
+    supportUrl: process.env.NEXT_PUBLIC_XPAY_HELP_BOT_ENABLED === "true" ? "https://t.me/HelpXPAY_BOT" : "https://t.me/XPay_Manager",
+    supportLabel: process.env.NEXT_PUBLIC_XPAY_HELP_BOT_ENABLED === "true" ? "@HelpXPAY_BOT" : "@XPay_Manager",
     channel: "@XPay_Expert",
     channelUrl: "https://t.me/XPay_Expert",
     manager: "@XPay_Manager",

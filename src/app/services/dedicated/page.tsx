@@ -126,7 +126,7 @@ export default async function DedicatedServicesPage() {
             </div>
           </a>
           <a
-            href={CONTACTS.telegram.managerUrl}
+            href={CONTACTS.telegram.supportUrl}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium transition-colors hover:bg-muted"
@@ -250,10 +250,10 @@ export default async function DedicatedServicesPage() {
         <footer className="mt-10 flex flex-col gap-4 border-t border-border/60 py-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold">XPay Expert Dedicated Services</p>
-            <p className="mt-1 text-xs text-muted-foreground">Ativação e validação comercial · Telegram @XPay_Manager</p>
+            <p className="mt-1 text-xs text-muted-foreground">Ativação e validação comercial · Telegram {CONTACTS.telegram.supportLabel}</p>
           </div>
           <a
-            href={CONTACTS.telegram.managerUrl}
+            href={CONTACTS.telegram.supportUrl}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium hover:bg-muted"
