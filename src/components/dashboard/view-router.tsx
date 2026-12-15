@@ -128,9 +128,9 @@ const adminPages: Record<string, React.ComponentType> = {
   "admin-health": lazy(() => import("@/components/admin/admin-health")),
 };
 
-// Release A: Gold presentation against the existing production API.
-// Re-enable only after the corresponding backend and checkout contracts are homologated.
-const pendingGoldViews = new Set(["observer", "routing-preview", "commercial", "payment-links", "admin-commercial"]);
+// Release A+: Observer (live-summary) and routing-preview unlocked after backend 5709238 verification.
+// Keep payment-links and legacy commercial views gated until Checkout Gold and paid license engine are promoted.
+const pendingGoldViews = new Set(["commercial", "payment-links", "admin-commercial"]);
 
 function PendingReleaseView() {
   return (

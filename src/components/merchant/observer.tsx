@@ -1,170 +1,254 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileUp } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Eye, RefreshCw, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { useStores } from "@/hooks/queries";
 import { requestData } from "@/lib/api/client";
-import { useT } from "@/lib/i18n";
 
-const example = [
-  "provider,external_id,status,amount_minor,currency,occurred_at",
-  "demo_card,DEMO-001,succeeded,1250,EUR,2026-01-01T12:00:00Z",
-  "demo_bank,DEMO-002,pending,900,BRL,2026-01-01T12:05:00Z",
-].join("\n");
-const csvLimit = 16_384;
-
-type Observation = {
+type ObserverStore = {
   id: string;
-  provider: string;
-  externalId: string;
-  source: "manual_demo_csv";
-  status: string;
-  amountMinor: number;
-  currency: string;
-  occurredAt: string;
+  storeCode: string;
+  name: string;
 };
 
-type ImportResult = { inserted: number; duplicates: number };
+type ObserverCurrencyBucket = {
+  currency: string;
+  grossVolume: number;
+  externalFees: number;
+  externalNetVolume: number;
+  availableExternally: number;
+  pendingExternally: number;
+  count: number;
+};
 
-function readableError(error: unknown, fallback: string) {
-  return error && typeof error === "object" && "message" in error && typeof error.message === "string"
-    ? error.message : fallback;
-}
+type ObserverTransaction = {
+  id: string;
+  storeId: string | null;
+  providerId: string | null;
+  reference: string;
+  amount: string | number;
+  fee: string | number;
+  currency: string;
+  status: string;
+  customerEmail: string | null;
+  metadata?: Record<string, unknown> | null;
+  createdAt: string;
+};
 
-function reportedAmount(item: Observation) {
-  const amount = item.amountMinor / (item.currency === "JPY" ? 1 : 100);
-  return new Intl.NumberFormat(undefined, { style: "currency", currency: item.currency }).format(amount);
+type ObserverLiveSummary = {
+  stores: ObserverStore[];
+  byCurrency: ObserverCurrencyBucket[];
+  recentTransactions: ObserverTransaction[];
+};
+
+function fmtCurrency(value: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("pt-PT", {
+      style: "currency",
+      currency: currency.toUpperCase(),
+    }).format(value);
+  } catch {
+    return `${value.toFixed(2)} ${currency.toUpperCase()}`;
+  }
 }
 
 export default function ObserverPage() {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const storeQuery = useStores();
-  const [selection, setSelection] = useState("");
-  const [csv, setCsv] = useState("");
-  const [fileError, setFileError] = useState("");
-  const store = storeQuery.data?.find(item => item.id === selection) ?? storeQuery.data?.[0];
-  const storeId = store?.id ?? "";
-
-  const observations = useQuery({
-    queryKey: ["observer-demo", storeId],
-    queryFn: () => requestData<Observation[]>({ url: "observer/observations", params: { storeId } }),
-    enabled: Boolean(storeId),
-    retry: false,
+  const summaryQuery = useQuery({
+    queryKey: ["observer-live-summary"],
+    queryFn: () => requestData<ObserverLiveSummary>({ url: "observer/live-summary" }),
+    retry: 1,
   });
 
-  const importer = useMutation({
-    mutationFn: (input: { storeId: string; csv: string }) =>
-      requestData<ImportResult>({ url: "observer/import", method: "POST", data: input }),
-    onSuccess: (_data, input) => {
-      void queryClient.invalidateQueries({ queryKey: ["observer-demo", input.storeId] });
-    },
-  });
-
-  async function readFile(file: File | undefined) {
-    if (!file) return;
-    setFileError("");
-    if (file.size > csvLimit) {
-      setFileError("Choose a CSV file up to 16 KB.");
-      return;
-    }
-    try {
-      setCsv(await file.text());
-    } catch {
-      setFileError("Unable to read the CSV file.");
-    }
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (store?.status === "active" && csv.trim() && !importer.isPending) importer.mutate({ storeId, csv });
-  }
+  const data = summaryQuery.data;
+  const stores = data?.stores ?? [];
+  const buckets = data?.byCurrency ?? [];
+  const transactions = data?.recentTransactions ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader title={t("nav.observer")}
-        description="Inspect synthetic external payment reports for one store at a time." />
-      <Card className="gap-4 p-5">
-        <div>
-          <h2 className="text-base font-semibold">Demo observations</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Import sample records to explore Observer. These records do not affect XPAY payments or balances.</p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeader
+          title="Observer · Carteira Analítica"
+          description="Monitorização em tempo real de entradas externas associadas às suas Stores em modo OBSERVER."
+        />
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void summaryQuery.refetch()}
+          disabled={summaryQuery.isFetching}
+        >
+          <RefreshCw className={`mr-2 h-4 w-4 ${summaryQuery.isFetching ? "animate-spin" : ""}`} />
+          Atualizar
+        </Button>
+      </div>
+
+      <Card className="border-amber-500/30 bg-amber-500/5 p-4">
+        <div className="flex items-start gap-3">
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+          <div className="text-sm">
+            <p className="font-semibold text-foreground">
+              Separação Contabilística Observer vs. Payout XPAY
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              Estes valores refletem entradas observadas na conta externa do provider e servem apenas
+              para reconciliação e leitura analítica. <strong>Não</strong> representam fundos em
+              custódia nem saldo disponível para payout na wallet Orchestrator da XPAY.
+            </p>
+          </div>
         </div>
-        {storeQuery.isError ? <p role="alert" className="text-sm text-destructive">Unable to load stores.</p> :
-          storeQuery.isLoading ? <p role="status" className="text-sm">Loading stores…</p> :
-          !storeQuery.data?.length ? <p className="text-sm">Create a store before importing demo observations.</p> : (
-            <Label className="grid gap-2">
-              Store
-              <select className="h-9 w-full max-w-sm rounded-md border border-input bg-background px-3 text-sm"
-                value={storeId} disabled={importer.isPending}
-                onChange={event => { setSelection(event.target.value); importer.reset(); }}>
-                {storeQuery.data.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </Label>
-          )}
-        {observations.isLoading && <p role="status" className="text-sm">Loading observations…</p>}
-        {observations.isError && (
-          <p role="alert" className="text-sm text-destructive">{readableError(observations.error, "Unable to read demo observations.")}</p>
-        )}
-        {store && observations.isSuccess && store.status !== "active" && (
-          <p className="text-sm text-muted-foreground">This store is inactive. Its imported observations remain available.</p>
-        )}
-        {store?.status === "active" && observations.isSuccess && (
-          <form onSubmit={submit} className="grid gap-3">
-            <Label className="grid gap-2">Demo CSV file
-              <Input type="file" className="max-w-sm" accept=".csv,text/csv" disabled={importer.isPending}
-                onChange={event => { void readFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />
-            </Label>
-            {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
-            <Label className="grid gap-2">CSV data
-              <Textarea value={csv} onChange={event => setCsv(event.target.value)} className="min-h-32 font-mono text-xs"
-                maxLength={csvLimit} disabled={importer.isPending} spellCheck={false} required />
-            </Label>
-            <p className="text-xs text-muted-foreground">Up to 100 rows per import. Use the sample format and synthetic records only.</p>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" disabled={importer.isPending} onClick={() => { setFileError(""); setCsv(example); }}>
-                Fill with sample CSV
-              </Button>
-              <Button type="submit" disabled={!csv.trim() || importer.isPending}>
-                <FileUp className="size-4" /> {importer.isPending ? "Importing…" : "Import demo observations"}
-              </Button>
-            </div>
-            {importer.isError && <p role="alert" className="text-sm text-destructive">{readableError(importer.error, "Unable to import demo observations.")}</p>}
-            {importer.data && <p role="status" className="text-sm">{importer.data.inserted} new · {importer.data.duplicates} already present</p>}
-          </form>
-        )}
       </Card>
-      {observations.isSuccess && (
-        <Card className="gap-3 p-5">
-          <h2 className="text-base font-semibold">Latest demo observations</h2>
-          {observations.data.length ? (
-            <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring" tabIndex={0} role="region" aria-label="Latest demo observations">
-              <table className="w-full min-w-[700px] text-left text-sm">
-                <thead className="text-muted-foreground">
-                  <tr><th className="p-2">External ID</th><th className="p-2">Demo provider</th><th className="p-2">Source</th><th className="p-2">Status</th><th className="p-2">Reported amount</th><th className="p-2">Occurred</th></tr>
+
+      {summaryQuery.isLoading ? (
+        <Card className="p-6 text-sm text-muted-foreground">
+          A carregar carteira analítica Observer...
+        </Card>
+      ) : summaryQuery.isError ? (
+        <Card className="p-6 text-sm text-red-400">
+          Não foi possível carregar os dados do Observer. Tente atualizar novamente.
+        </Card>
+      ) : stores.length === 0 ? (
+        <Card className="p-6 text-sm text-muted-foreground">
+          Esta conta não possui Stores ativas em modo OBSERVER. As suas operações orquestradas
+          continuam disponíveis em Pagamentos e Wallets.
+        </Card>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Eye className="h-4 w-4 text-primary" />
+            <span>Stores Observer ativas:</span>
+            {stores.map((s) => (
+              <span
+                key={s.id}
+                className="rounded-full border border-border bg-card px-2.5 py-0.5 font-medium text-foreground"
+              >
+                {s.name} ({s.storeCode})
+              </span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {buckets.length === 0 ? (
+              <Card className="col-span-full p-6 text-sm text-muted-foreground">
+                Ainda não existem entradas confirmadas registadas no Observer.
+              </Card>
+            ) : (
+              buckets.map((b) => (
+                <div key={b.currency} className="contents">
+                  <Card className="p-4">
+                    <p className="text-xs text-muted-foreground">
+                      Volume Bruto Observado ({b.currency})
+                    </p>
+                    <p className="mt-1 text-2xl font-semibold">
+                      {fmtCurrency(b.grossVolume, b.currency)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {b.count} pagamento(s) confirmado(s)
+                    </p>
+                  </Card>
+
+                  <Card className="p-4">
+                    <p className="text-xs text-muted-foreground">
+                      Líquido Externo ({b.currency})
+                    </p>
+                    <p className="mt-1 text-2xl font-semibold text-emerald-400">
+                      {fmtCurrency(b.externalNetVolume, b.currency)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Taxas externas: {fmtCurrency(b.externalFees, b.currency)}
+                    </p>
+                  </Card>
+
+                  <Card className="p-4">
+                    <p className="text-xs text-muted-foreground">
+                      Disponível no Provider ({b.currency})
+                    </p>
+                    <p className="mt-1 text-2xl font-semibold">
+                      {fmtCurrency(b.availableExternally, b.currency)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Liquidação externa concluída
+                    </p>
+                  </Card>
+
+                  <Card className="p-4">
+                    <p className="text-xs text-muted-foreground">
+                      Pendente no Provider ({b.currency})
+                    </p>
+                    <p className="mt-1 text-2xl font-semibold text-amber-400">
+                      {fmtCurrency(b.pendingExternally, b.currency)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      A aguardar data de disponibilização
+                    </p>
+                  </Card>
+                </div>
+              ))
+            )}
+          </div>
+
+          <Card className="overflow-hidden">
+            <div className="border-b border-border px-4 py-3">
+              <h2 className="text-sm font-semibold">Entradas Observadas Recentes</h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border bg-muted/30 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2.5">Data</th>
+                    <th className="px-4 py-2.5">Referência / Provider</th>
+                    <th className="px-4 py-2.5">Origem / Campanha</th>
+                    <th className="px-4 py-2.5">Bruto</th>
+                    <th className="px-4 py-2.5">Líquido Externo</th>
+                    <th className="px-4 py-2.5">Disponibilização</th>
+                  </tr>
                 </thead>
-                <tbody className="divide-y">
-                  {observations.data.map(item => (
-                    <tr key={item.id}>
-                      <td className="p-2 font-mono">{item.externalId}</td>
-                      <td className="p-2">{item.provider === "demo_card" ? "Demo card" : "Demo bank"}</td>
-                      <td className="p-2">Manual demo CSV</td>
-                      <td className="p-2 capitalize">{item.status}</td>
-                      <td className="p-2 tabular-nums">{reportedAmount(item)}</td>
-                      <td className="p-2">{new Date(item.occurredAt).toLocaleString()}</td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-border">
+                  {transactions.map((tx) => {
+                    const meta = (tx.metadata ?? {}) as Record<string, unknown>;
+                    const gross = Number(tx.amount);
+                    const extNet =
+                      typeof meta.externalNet === "number" ? meta.externalNet : gross;
+                    const availIso =
+                      typeof meta.availableOn === "string" ? meta.availableOn : null;
+                    const origin =
+                      typeof meta.campaignSlug === "string"
+                        ? meta.campaignSlug
+                        : typeof meta.observerStoreCode === "string"
+                          ? meta.observerStoreCode
+                          : "Observer";
+
+                    return (
+                      <tr key={tx.id} className="hover:bg-muted/20">
+                        <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted-foreground">
+                          {new Date(tx.createdAt).toLocaleString("pt-PT")}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-xs">
+                          {tx.providerId ?? tx.reference}
+                        </td>
+                        <td className="px-4 py-2.5 text-xs">
+                          <span className="rounded bg-primary/10 px-2 py-0.5 text-primary">
+                            {origin}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5 font-medium">
+                          {fmtCurrency(gross, tx.currency)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5 text-emerald-400">
+                          {fmtCurrency(extNet, tx.currency)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5 text-xs text-muted-foreground">
+                          {availIso ? new Date(availIso).toLocaleDateString("pt-PT") : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-          ) : <p className="text-sm text-muted-foreground">No demo observations for this store.</p>}
-        </Card>
+          </Card>
+        </>
       )}
     </div>
   );
