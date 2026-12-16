@@ -127,7 +127,7 @@ export default function AdminControlPlane() {
   const feeSim = useMutation({
     mutationFn: () =>
       requestData<FeeSimResult>({
-        url: "control-plane/fee/calculate",
+        url: "commercial-exec001/admin/fee/calculate",
         method: "POST",
         data: {
           amount: Number(simAmount),
