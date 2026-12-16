@@ -118,6 +118,7 @@ const merchantPages: Record<string, React.ComponentType> = {
 
 const adminPages: Record<string, React.ComponentType> = {
   "admin-dashboard": lazy(() => import("@/components/admin/admin-console")),
+  "admin-control-plane": lazy(() => import("@/components/admin/admin-control-plane")),
   "admin-merchants": lazy(() => import("@/components/admin/admin-merchants")),
   "admin-marketplace": lazy(() => import("@/components/marketplace/admin-marketplace")),
   "admin-commercial": lazy(() => import("@/components/admin/admin-commercial")),
