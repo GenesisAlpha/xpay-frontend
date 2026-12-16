@@ -128,8 +128,8 @@ export default function AdminControlPlane() {
     mutationFn: () =>
       requestData<FeeSimResult>({
         url: "commercial-exec001/admin/fee/calculate",
-        method: "POST",
-        data: {
+        method: "GET",
+        params: {
           amount: Number(simAmount),
           currency: simCurrency.toUpperCase(),
           method: simMethod,
