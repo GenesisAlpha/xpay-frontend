@@ -83,6 +83,7 @@ type BillingRailsData = {
 
 export default function AdminControlPlane() {
   const qc = useQueryClient();
+  const [simMerchantId, setSimMerchantId] = useState("");
   const [simAmount, setSimAmount] = useState("100");
   const [simCurrency, setSimCurrency] = useState("EUR");
   const [simMethod, setSimMethod] = useState("card");
@@ -130,6 +131,7 @@ export default function AdminControlPlane() {
         url: "commercial-exec001/admin/fee/calculate",
         method: "GET",
         params: {
+          merchantId: simMerchantId.trim(),
           amount: Number(simAmount),
           currency: simCurrency.toUpperCase(),
           method: simMethod,
@@ -250,7 +252,15 @@ export default function AdminControlPlane() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card className="p-4 space-y-3">
               <h2 className="text-sm font-semibold">Simulador de Fees (Net = Gross − XPAY Fees)</h2>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div>
+                  <label className="text-xs text-muted-foreground">Merchant ID</label>
+                  <Input
+                    placeholder="UUID do merchant"
+                    value={simMerchantId}
+                    onChange={(e) => setSimMerchantId(e.target.value)}
+                  />
+                </div>
                 <div>
                   <label className="text-xs text-muted-foreground">Montante</label>
                   <Input value={simAmount} onChange={(e) => setSimAmount(e.target.value)} />
@@ -264,7 +274,7 @@ export default function AdminControlPlane() {
                   <Input value={simMethod} onChange={(e) => setSimMethod(e.target.value)} />
                 </div>
               </div>
-              <Button size="sm" onClick={() => feeSim.mutate()} disabled={feeSim.isPending}>
+              <Button size="sm" onClick={() => feeSim.mutate()} disabled={feeSim.isPending || !simMerchantId.trim()}>
                 Simular Fee
               </Button>
               {feeSim.data && (
